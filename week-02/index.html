@@ -203,6 +203,31 @@
   .review small { display: block; color: var(--good); margin-top: 2px; }
   .hidden { display: none !important; }
   main { padding-top: 72px; } /* 오른쪽 위 소리 버튼과 겹치지 않게 */
+  /* ===== 비밀 코드 창 ===== */
+  #codeBox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5,2,12,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #codeBox .card { width: min(360px, 100%); text-align: center; background: #160e29; }
+  #codeBox h2 { font-family: "Black Han Sans", sans-serif; font-weight: 400; margin: 0 0 14px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #codeInput { width: 100%; font: 900 1.4rem "Noto Sans KR", sans-serif; letter-spacing: 6px; text-align: center; text-transform: uppercase;
+    color: var(--text); background: rgba(0,0,0,.4); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; }
+  #codeInput:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 16px rgba(199,125,255,.5); }
+  #codeMsg { min-height: 1.4em; margin: 8px 0 0; font-size: .9rem; color: var(--bad); }
+  #codeBox .card.shake67 { animation: screen67 .5s; }
+  body.cheat #muteBtn { border-color: var(--gold); box-shadow: 0 0 14px rgba(255,211,107,.6); }
+  /* ===== 똥 ===== */
+  .poopF { height: auto; background: none; opacity: .45; }
+  .poopPop { position: fixed; left: 50%; top: 50%; z-index: 55; width: min(260px, 60vw); pointer-events: none;
+    filter: drop-shadow(0 10px 30px rgba(0,0,0,.6)); animation: poopPop 1.25s cubic-bezier(.2,1.5,.4,1) forwards; }
+  @keyframes poopPop {
+    0%   { transform: translate(-50%, -50%) scale(0) rotate(-30deg); opacity: 0; }
+    30%  { transform: translate(-50%, -50%) scale(1.1) rotate(8deg); opacity: 1; }
+    45%  { transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+    75%  { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+    100% { transform: translate(-50%, 40%) scale(.6); opacity: 0; }
+  }
+  .poopBoom { width: 80px; height: auto; }
+  #resultPoop { display: block; width: 180px; margin: 4px auto 0; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); animation: wobble 1.2s ease-in-out infinite; }
+  #toast { position: fixed; left: 50%; bottom: 28px; z-index: 70; transform: translateX(-50%); padding: 10px 18px; border-radius: 99px;
+    font-weight: 900; color: #1a0f00; background: linear-gradient(90deg, #ffd36b, #ff9d3c); box-shadow: 0 0 24px rgba(255,190,80,.7); animation: rise .3s ease-out; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -213,6 +238,15 @@
 <div class="grain"></div>
 <div id="flash"></div>
 <button id="muteBtn" type="button" aria-label="소리 켜고 끄기">🔊</button>
+<div id="codeBox" class="hidden">
+  <div class="card">
+    <h2>🔐 SECRET CODE</h2>
+    <input id="codeInput" maxlength="12" autocomplete="off" spellcheck="false" placeholder="코드 입력">
+    <p id="codeMsg"></p>
+    <div class="row"><button class="ghost" id="codeCancel" type="button">닫기</button><button class="primary" id="codeOk" type="button">입력</button></div>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
 <main>
   <!-- 1. Part 고르기 -->
   <section id="home">
@@ -245,6 +279,7 @@
       <p class="sub" id="resultPart"></p>
       <div class="newbest hidden" id="newBest">🏆 NEW BEST</div>
       <div class="ring" id="ring"><div class="ring-in"><div class="score" id="scoreText"></div></div></div>
+      <img id="resultPoop" class="hidden" src="poop.png" alt="똥">
       <div class="rstars" id="rStars"></div>
       <p id="scoreMsg"></p>
       <p class="sub" id="comboInfo" style="margin:0"></p>
@@ -389,7 +424,54 @@ const SFX = (() => {
 })();
 
 function setMuteIcon() { $("muteBtn").textContent = SFX.isMuted() ? "🔇" : "🔊"; }
-$("muteBtn").onclick = () => { SFX.toggle(); setMuteIcon(); };
+// ===== 비밀 코드: 소리 버튼 7번 연속 → 코드 창 → JWS 면 치트 모드 =====
+let cheat = false, muteTaps = 0, muteTimer = null;
+$("muteBtn").onclick = () => {
+  SFX.toggle(); setMuteIcon();
+  muteTaps++;
+  clearTimeout(muteTimer);
+  muteTimer = setTimeout(() => { muteTaps = 0; }, 1500); // 1.5초 안에 다음 탭이 없으면 처음부터
+  if (muteTaps >= 7) {
+    muteTaps = 0;
+    SFX.toggle(); setMuteIcon(); // 7번(홀수) 눌러 바뀐 소리 상태를 원래대로
+    openCode();
+  }
+};
+const codeOpen = () => !$("codeBox").classList.contains("hidden");
+function openCode() {
+  $("codeInput").value = ""; $("codeMsg").textContent = "";
+  $("codeBox").classList.remove("hidden");
+  $("codeInput").focus();
+}
+function closeCode() { $("codeBox").classList.add("hidden"); }
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.classList.remove("hidden");
+  t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.add("hidden"), 2200);
+}
+function submitCode() {
+  if ($("codeInput").value.trim().toUpperCase() === "JWS") {
+    cheat = !cheat;
+    document.body.classList.toggle("cheat", cheat);
+    closeCode();
+    toast(cheat ? "🕶️ 치트 모드 ON · 뭘 눌러도 정답!" : "치트 모드 OFF");
+    if (cheat) poopBurst();
+  } else {
+    $("codeMsg").textContent = "틀린 코드예요";
+    const c = document.querySelector("#codeBox .card");
+    c.classList.remove("shake67"); void c.offsetWidth; c.classList.add("shake67");
+    SFX.bad();
+  }
+}
+$("codeOk").onclick = submitCode;
+$("codeCancel").onclick = closeCode;
+$("codeInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); submitCode(); }
+  if (e.key === "Escape") closeCode();
+});
+$("codeBox").addEventListener("click", e => { if (e.target.id === "codeBox") closeCode(); });
 setMuteIcon();
 
 // 버튼 누를 때 딸깍 소리
@@ -430,7 +512,7 @@ function getBest(i) {
 
 // 키보드 조작: 1~4 보기 · O/X · A~D 순서 · Enter/Space 확인·다음
 document.addEventListener("keydown", e => {
-  if ($("quiz").classList.contains("hidden") || e.ctrlKey || e.altKey || e.metaKey) return;
+  if ($("quiz").classList.contains("hidden") || codeOpen() || e.ctrlKey || e.altKey || e.metaKey) return;
   const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
   if (key === "Enter" || key === " ") {
     if (e.target.tagName === "SELECT" && key === " ") return;
@@ -501,6 +583,7 @@ function renderQuestion() {
       b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`;
       b.lastChild.textContent = `${NUM[i]} ${t}`;
       b.onclick = () => {
+        if (cheat && (i + 1) !== q.ans) { box.children[q.ans - 1].click(); return; } // 치트: 정답을 누른 걸로 바꿈
         const ok = (i + 1) === q.ans;
         [...box.children].forEach((c, j) => {
           c.disabled = true;
@@ -523,6 +606,7 @@ function renderQuestion() {
       b.textContent = v;
       b.dataset.k = v;
       b.onclick = () => {
+        if (cheat && v !== q.ans) { box.querySelector(`[data-k="${q.ans}"]`).click(); return; } // 치트
         const ok = v === q.ans;
         [...box.children].forEach(c => {
           c.disabled = true;
@@ -578,6 +662,7 @@ function renderQuestion() {
       drawSeq();
     };
     check.onclick = () => {
+      if (cheat) { picked = q.ans.split(""); drawSeq(); } // 치트: 정답 순서로 바꿈
       const ok = picked.join("") === q.ans;
       [...box.children].forEach(c => { c.disabled = true; });
       reset.disabled = true; check.disabled = true;
@@ -610,6 +695,7 @@ function renderQuestion() {
     check.className = "primary"; check.textContent = "정답 확인"; check.disabled = true;
     check.style.marginTop = "6px";
     check.onclick = () => {
+      if (cheat) sels.forEach((s, i) => { s.value = q.ans[i]; }); // 치트: 정답 짝으로 바꿈
       let ok = true;
       sels.forEach((s, i) => {
         s.disabled = true;
@@ -637,7 +723,41 @@ function makeSky() {
     s.style.animationDelay = (-Math.random() * 18) + "s";
     sky.appendChild(s);
   }
+  // 배경에 똥도 같이 떠다님
+  for (let i = 0; i < 6; i++) {
+    const p = document.createElement("img");
+    p.src = "poop.png"; p.alt = "";
+    p.className = "f67 poopF";
+    p.style.left = Math.random() * 90 + "vw";
+    p.style.width = (50 + Math.random() * 60) + "px";
+    p.style.animationDuration = (10 + Math.random() * 10) + "s";
+    p.style.animationDelay = (-Math.random() * 20) + "s";
+    sky.appendChild(p);
+  }
 }
+
+// ===== 똥 효과 =====
+function poopPop() { // 틀렸을 때 가운데서 툭 튀어나옴
+  const p = document.createElement("img");
+  p.src = "poop.png"; p.alt = "똥"; p.className = "poopPop";
+  document.body.appendChild(p);
+  setTimeout(() => p.remove(), 1300);
+}
+function poopBurst() { // 치트 모드 켤 때 사방으로 터짐
+  const x = window.innerWidth / 2, y = window.innerHeight / 2;
+  for (let i = 0; i < 14; i++) {
+    const b = document.createElement("img");
+    b.src = "poop.png"; b.alt = ""; b.className = "boom poopBoom";
+    b.style.left = (x - 40) + "px"; b.style.top = (y - 30) + "px";
+    const ang = Math.random() * Math.PI * 2, dist = 140 + Math.random() * 240;
+    b.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+    b.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+    b.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 1200);
+  }
+}
+
 function burst67(power = 1) {
   const x = window.innerWidth / 2, y = window.innerHeight / 2;
   for (let i = 0, n = 10 + Math.min(power, 10) * 3; i < n; i++) {
@@ -661,7 +781,7 @@ function finish(ok, answerText) {
     score++; combo++; maxCombo = Math.max(maxCombo, combo);
     burst67(combo); SFX.good(combo); flash("good");
   } else {
-    combo = 0; SFX.bad(); flash("bad");
+    combo = 0; SFX.bad(); flash("bad"); poopPop();
   }
   results[idx] = { n: list[idx].n, q: list[idx].q, ok, answerText };
   renderCombo(); renderDots();
@@ -710,6 +830,7 @@ function showResult() {
   setTimeout(() => { st.textContent = `${score} / ${total}`; ring.style.setProperty("--p", (r * 100).toFixed(1)); }, dur + 80);
 
   $("comboInfo").textContent = maxCombo >= 2 ? `최고 콤보 🔥 ${maxCombo}` : "";
+  $("resultPoop").classList.toggle("hidden", score !== 0); // 0점이면 똥 등장
 
   // 틀린 문제 다시 보기
   const rv = $("review");
