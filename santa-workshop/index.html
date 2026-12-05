@@ -1,0 +1,1824 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>산타 공장 폭주</title>
+<style>
+:root{--ink:#1b1424;--panel:#241a3a;--panel2:#2f2350;--gold:#ffd166;--red:#e63946;--green:#2fa860;--text:#fff6e6;--muted:#b9a9d6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1028;color:var(--text);font-family:system-ui,"Malgun Gothic",sans-serif;user-select:none}
+img{image-rendering:pixelated}
+#cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+.panel{background:var(--panel);border:3px solid var(--ink);box-shadow:0 0 0 3px #5b4691,0 6px 0 3px #0008;border-radius:4px}
+#hudTL{position:fixed;top:12px;left:12px;padding:6px 12px;display:flex;gap:14px;align-items:center;font-weight:800;font-size:17px;flex-wrap:wrap;max-width:55vw}
+#hudTL .s{display:flex;align-items:center;gap:5px}
+#hudTL img{width:22px;height:22px}
+#hudTL .rate{font-size:13px;color:var(--muted);font-weight:700}
+#buffs{display:flex;gap:6px;flex-wrap:wrap}
+.buff{display:flex;align-items:center;gap:3px;background:#1a1230;border:2px solid var(--ink);border-radius:4px;padding:1px 6px;font-size:12px;color:var(--gold)}
+.buff img{width:16px!important;height:16px!important}
+#hudTR{position:fixed;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:44vw}
+.hbtn{background:var(--panel2);color:var(--text);border:3px solid var(--ink);box-shadow:0 0 0 2px #5b4691,0 4px 0 2px #0008;border-radius:4px;padding:6px 10px;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit}
+.hbtn:hover{background:#3d2e66}
+.hbtn.off{opacity:.5}
+.hbtn kbd{font-family:inherit;color:var(--gold);font-size:11px;margin-left:4px}
+#toolbar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);padding:6px 8px 8px;max-width:calc(100vw - 20px)}
+#tabs{display:flex;gap:4px;margin-bottom:6px;justify-content:center}
+.tab{background:#1a1230;border:3px solid var(--ink);color:var(--muted);border-radius:4px;padding:3px 12px;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit}
+.tab.sel{background:var(--gold);color:var(--ink)}
+#toolRow{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.tool{background:var(--panel2);border:3px solid var(--ink);color:var(--text);border-radius:4px;padding:4px 5px 3px;cursor:pointer;font-size:12px;display:flex;flex-direction:column;align-items:center;min-width:68px;font-family:inherit;position:relative}
+.tool img{width:30px;height:30px}
+.tool .cost{color:var(--gold);font-weight:800}
+.tool .key{position:absolute;top:2px;left:5px;color:var(--muted);font-size:10px;font-weight:800}
+.tool:hover{background:#3d2e66}
+.tool.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.tool.locked{opacity:.3;cursor:not-allowed}
+#hint{position:fixed;left:50%;transform:translateX(-50%);padding:5px 14px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none}
+#banner{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;font-weight:900;padding:9px 20px;border:3px solid var(--ink);border-radius:4px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;font-size:17px;box-shadow:0 5px 0 #0008;z-index:5}
+#banner.show{opacity:1}
+#banner.gold{background:#7b2cbf}
+#upPanel{position:fixed;top:66px;right:12px;width:300px;padding:12px;max-height:calc(100vh - 240px);overflow:auto;z-index:4}
+#upPanel h3,.modal h3{margin:0 0 10px;color:var(--gold);font-size:17px}
+.up{width:100%;display:flex;align-items:center;gap:10px;background:var(--panel2);border:3px solid var(--ink);border-radius:4px;color:var(--text);padding:7px;margin-bottom:7px;cursor:pointer;text-align:left;font-family:inherit}
+.up:hover:not(:disabled){background:#3d2e66}
+.up:disabled{opacity:.45;cursor:not-allowed}
+.up img{width:32px;height:32px;flex:none}
+.up .uinfo{flex:1;display:flex;flex-direction:column;font-size:13px}
+.up .lv{color:var(--gold);font-size:12px;font-weight:800}
+.up small{color:var(--muted)}
+.up .ucost{font-weight:900;color:var(--gold);font-size:14px}
+.overlay{position:fixed;inset:0;background:#050818cc;display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.modal{padding:22px;max-width:640px;width:100%;text-align:center;max-height:calc(100vh - 32px);overflow:auto}
+.modal h1{margin:0 0 6px;font-size:42px;color:var(--gold);text-shadow:4px 4px 0 var(--red),8px 8px 0 var(--ink);letter-spacing:2px}
+.modal p{line-height:1.6}
+.btn{background:var(--red);color:#fff;border:3px solid var(--ink);box-shadow:0 5px 0 #0008;border-radius:4px;padding:11px 28px;font-size:17px;font-weight:900;cursor:pointer;margin:8px 6px 0;font-family:inherit}
+.btn.alt{background:var(--green)}
+.btn.gray{background:#4a3d6b}
+.btn:hover{filter:brightness(1.15)}
+.recipe{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:6px;margin:6px 0;font-weight:900;color:var(--gold)}
+.recipe img{width:32px;height:32px}
+.helpList{text-align:left;font-size:14px;line-height:1.85;margin:10px 0 0;padding-left:18px}
+.helpList b{color:var(--gold)}
+.hidden{display:none!important}
+.startArt{display:flex;justify-content:center;gap:10px;margin:10px 0}
+.startArt img{width:56px;height:56px}
+#bookGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;text-align:left}
+.card{background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.card img{width:44px;height:44px}
+.card b{color:var(--gold)}
+.card small{color:var(--muted);text-align:center}
+.card.secret{border-color:#7b2cbf}
+#fishBar{position:relative;height:34px;background:#1d3557;border:3px solid var(--ink);border-radius:4px;margin:14px 0;overflow:hidden}
+#fishZone{position:absolute;top:0;bottom:0;background:#2fa860}
+#fishNeedle{position:absolute;top:-2px;bottom:-2px;width:6px;background:var(--gold);border:2px solid var(--ink);transform:translateX(-50%)}
+#fishMsg{min-height:28px;font-weight:900;font-size:18px;color:var(--gold);display:flex;align-items:center;justify-content:center;gap:8px}
+#fishMsg img{width:32px;height:32px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hudTL" class="panel">
+  <div class="s"><img id="icCoin" alt=""> $<span id="money">0</span></div>
+  <div class="s"><img id="icGift" alt=""> <span id="gifts">0</span></div>
+  <div class="rate">1분에 $<span id="rate">0</span></div>
+  <div id="buffs"></div>
+</div>
+<div id="hudTR">
+  <button class="hbtn" id="helpBtn">만드는 법<kbd>H</kbd></button>
+  <button class="hbtn" id="upBtn">업그레이드<kbd>U</kbd></button>
+  <button class="hbtn" id="bookBtn">도감<kbd>J</kbd></button>
+  <button class="hbtn" id="musicBtn">음악<kbd>B</kbd></button>
+  <button class="hbtn" id="sfxBtn">효과음<kbd>M</kbd></button>
+  <button class="hbtn" id="resetBtn">새로 시작</button>
+</div>
+<div id="banner"></div>
+<div id="hint" class="panel"></div>
+<div id="toolbar" class="panel"><div id="tabs"></div><div id="toolRow"></div></div>
+<div id="upPanel" class="panel hidden"><h3>공장 업그레이드</h3><div id="upList"></div></div>
+
+<div class="overlay hidden" id="helpModal">
+  <div class="modal panel">
+    <h3>만드는 법</h3>
+    <div id="helpRecipes"></div>
+    <ul class="helpList">
+      <li><b>나무</b>는 기본 · <b>털실</b>은 한 번에 2개씩 (대신 곰인형은 싸요) · <b>금속</b>은 느리지만 로봇이 비싸요</li>
+      <li><b>기차 선물</b>을 팔면 레일 부스트 · <b>곰인형 선물</b>을 연속으로 팔면 콤보 · <b>로봇 선물</b>을 팔면 기계 파워</li>
+      <li>장난감 기계 하나에 여러 상자를 붙이면 <b>먼저 설치한 순서대로</b> 돌아가며 들어가요</li>
+      <li>비밀 장난감은 <b>합성 기계</b>에서만 나와요. 장난감 2개나 서로 다른 재료 2개를 넣어 보세요!</li>
+      <li><b>클릭</b> 설치 · <b>드래그</b> 레일 깔기 (꺾으면 곡선) · <b>설치된 것 클릭</b> 돌리기 · <b>R</b> 방향</li>
+      <li>기계·상자·분류기는 <b>대각선</b>으로도 돌릴 수 있어요 (레일은 대각선 안 돼요)</li>
+      <li><b>포장 기계</b>를 여러 번 지나가면 여러 겹 포장! 한 겹마다 +50% (최대 5겹)</li>
+      <li><b>엘프 일꾼</b>을 레일 위에 세우면 지나가는 장난감·선물이 가끔 <b>반짝이</b>가 돼요 (1.5배 값)</li>
+      <li><b>합성 기계</b>는 업그레이드에서 <b>합성 연구</b>($600)를 해야 열려요</li>
+      <li><b>우클릭</b> 철거 (반값) · <b>1~9</b> 도구 · <b>Tab</b> 도구 탭 바꾸기</li>
+      <li>공장 밖: <b>트리 클릭</b> 베기 · <b>호수 클릭</b> 얼음 낚시 · 엘프 집·눈사람·가로등 설치</li>
+      <li>날아가는 <b>루돌프</b>를 클릭하면 보너스!</li>
+    </ul>
+    <button class="btn" id="helpClose">닫기 (H)</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="bookModal">
+  <div class="modal panel">
+    <h3>장난감 도감 <span id="bookCount" style="color:var(--muted);font-size:14px"></span></h3>
+    <div id="bookGrid"></div>
+    <button class="btn" id="bookClose">닫기 (J)</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="fishModal">
+  <div class="modal panel" style="max-width:440px">
+    <h3>얼음 낚시</h3>
+    <p style="margin:0">바늘이 <b style="color:#2fa860">초록 칸</b>에 왔을 때 클릭 (또는 스페이스)!</p>
+    <div id="fishBar"><div id="fishZone"></div><div id="fishNeedle"></div></div>
+    <div id="fishMsg"></div>
+    <button class="btn alt" id="fishBtn">낚기!</button>
+    <button class="btn gray" id="fishClose">닫기</button>
+  </div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="modal panel">
+    <h1>산타 공장 폭주</h1>
+    <p>끝없는 크리스마스 공장 타이쿤</p>
+    <div class="startArt" id="startArt"></div>
+    <p>레일을 깔고 기계를 놓아서 <b>자동 선물 공장</b>을 만들고,<br>숨겨진 장난감을 찾아 공장을 끝없이 키워 보자!</p>
+    <div>
+      <button class="btn alt hidden" id="contBtn">이어하기</button>
+      <button class="btn" id="newBtn">새로 시작</button>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:0">게임 중 H 키로 만드는 법을 볼 수 있어요</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="confirmModal">
+  <div class="modal panel" style="max-width:420px">
+    <h3>정말 처음부터 다시 할까요?</h3>
+    <p>지금 공장과 돈, 도감이 모두 사라져요.</p>
+    <button class="btn" id="confirmYes">다시 시작</button>
+    <button class="btn gray" id="confirmNo">취소</button>
+  </div>
+</div>
+
+<script>
+// ================= 픽셀 아트 (SVG) =================
+const K = '#1b1424';
+// SPRITES-START
+const GIFT_ROWS = [
+  "...kk..kk...",
+  "..kYYkkYYk..",
+  "..kYykkyYk..",
+  ".kkkkYYkkkk.",
+  ".kXXXYYXXXk.",
+  "kkkkkYYkkkkk",
+  "kXXXXYYXXXXk",
+  "kXXXXYYXXXXk",
+  "kxXXXYYXXXxk",
+  "kxXXXyyXXXxk",
+  "kxxxxyyxxxxk",
+  "kkkkkkkkkkkk",
+];
+const TRAIN_BODY = [
+  "kRRRRRRkkkkk",
+  "krrrrrrrrrrk",
+  "kyyyyyyyyyyk",
+  "krrrrrrrrrrk",
+  "kkkkkkkkkkkk",
+  ".kdk.kdk.kdk",
+  "..k...k...k.",
+];
+const SPRITE_DATA = {
+  log: { p:{k:K,B:'#9c6633',b:'#6e4220',r:'#e8c08a',R:'#b98048'}, r:[
+    "............",
+    "............",
+    "............",
+    ".kkkkkkkkkk.",
+    "kBBBBBBBkrrk",
+    "kbBBbBBBkRrk",
+    "kBBBBBbBkrRk",
+    "kBbBBBBBkRrk",
+    "kBBBBbBBkrrk",
+    ".kkkkkkkkkk.",
+    "............",
+    "............",
+  ]},
+  yarn: { p:{k:K,p:'#e04a7a',P:'#ff8fb1'}, r:[
+    "............",
+    "....kkkk....",
+    "..kkpPPpkk..",
+    ".kpPPpppPpk.",
+    ".kPppPPppPk.",
+    "kpPpPppPPpPk",
+    "kPppPPpPppPk",
+    "kpPPpppPpPpk",
+    ".kpPpPPpPpk.",
+    ".kkpPppPpkk.",
+    "...kkkkkkpp.",
+    "............",
+  ]},
+  bolt: { p:{k:K,g:'#8d99ae',G:'#dfe6ef',d:'#5c677d'}, r:[
+    "............",
+    "...kkkkkk...",
+    "..kGGGGGGk..",
+    "..kGgggggk..",
+    "..kddddddk..",
+    "...kkkkkk...",
+    "....kGgk....",
+    "....kgdk....",
+    "....kGgk....",
+    "....kgdk....",
+    "....kGgk....",
+    ".....kk.....",
+  ]},
+  train: { p:{k:K,r:'#d62828',R:'#ff5c5c',y:'#ffd166',b:'#7ec8ff',d:'#3b3b4f'}, r:[
+    "............",
+    ".kk.........",
+    ".kdk..kkkkk.",
+    ".kdk..kbbbk.",
+    "kkkkkkkbbbk.",
+    ...TRAIN_BODY,
+  ]},
+  bear: { p:{k:K,b:'#a86b3c',B:'#d29a62',w:'#f1d3a8'}, r:[
+    "............",
+    ".kkk....kkk.",
+    "kBbk....kbBk",
+    "kbbkkkkkkbbk",
+    ".kbbbbbbbbk.",
+    "kbbkbbbbkbbk",
+    "kbbbwwwwbbbk",
+    "kbbbwkkwbbbk",
+    ".kbbwwwwbbk.",
+    "..kkbbbbkk..",
+    ".kBbbbbbbBk.",
+    ".kkkk..kkkk.",
+  ]},
+  robot: { p:{k:K,g:'#9aa9bf',G:'#d5deeb',r:'#ef476f',c:'#4cc9f0'}, r:[
+    ".....kk.....",
+    ".....rr.....",
+    ".....kk.....",
+    ".kkkkkkkkkk.",
+    ".kGGGGGGGGk.",
+    ".kGccGGccGk.",
+    ".kGccGGccGk.",
+    ".kGGGGGGGGk.",
+    ".kGkkkkkkGk.",
+    ".kggggggggk.",
+    ".kkkkkkkkkk.",
+    "..kk....kk..",
+  ]},
+  horse: { p:{k:K,b:'#c8873a',B:'#e0a85c',m:'#7a3b12',r:'#e63946'}, r:[
+    "............",
+    "..kk........",
+    ".kmbk.......",
+    "kmbbbk......",
+    "kbkbbk......",
+    ".kbbbbkkkkk.",
+    "..kbbbbbbbbk",
+    "..kbBBBBBbbk",
+    "...kbk..kbk.",
+    "...kbk..kbk.",
+    "kkrrrrrrrrkk",
+    ".kkkkkkkkkk.",
+  ]},
+  rocket: { p:{k:K,w:'#eef2ff',r:'#e63946',b:'#4cc9f0',o:'#ff7b00',y:'#ffd166'}, r:[
+    ".....kk.....",
+    "....krrk....",
+    "...kwwwwk...",
+    "...kwbbwk...",
+    "...kwbbwk...",
+    "...kwwwwk...",
+    "...kwwwwk...",
+    "..krkwwkrk..",
+    ".krrkwwkrrk.",
+    ".kkkkkkkkkk.",
+    "....yooy....",
+    ".....oo.....",
+  ]},
+  dog: { p:{k:K,w:'#f1e3c8',b:'#a86b3c',g:'#9aa9bf',r:'#e63946'}, r:[
+    "............",
+    "......g.g...",
+    ".kk...ggg...",
+    "kbwk...g....",
+    "kwkwkkkkkkk.",
+    "kwwwrwwwwwwk",
+    "kkwwrwwwwwwk",
+    ".kkwrwwwwwwk",
+    "...kwwwwwwk.",
+    "...kwk..kwk.",
+    "...kwk..kwk.",
+    "...kk...kk..",
+  ]},
+  coaster: { p:{k:K,r:'#e63946',y:'#ffd166',b:'#3a86ff',d:'#3b3b4f'}, r:[
+    "...kkkkkk...",
+    "..kyyyyyyk..",
+    ".ky......yk.",
+    "ky........yk",
+    "ky........yk",
+    "ky..kkkk..yk",
+    "ky.krrrrk.yk",
+    "kykrbrrbrkyk",
+    "kyykkkkkkyyk",
+    "kyykdkkdkyyk",
+    "kyyyyyyyyyyk",
+    "kkkkkkkkkkkk",
+  ]},
+  bigbear: { p:{k:K,b:'#a86b3c',B:'#d29a62',w:'#f1d3a8',y:'#ffd166'}, r:[
+    "..ky.yy.yk..",
+    "..kyyyyyyk..",
+    ".kkkkkkkkkk.",
+    "kbbbbbbbbbbk",
+    "kbbkbbbbkbbk",
+    "kbbbwwwwbbbk",
+    "kbbbwkkwbbbk",
+    ".kbbwwwwbbk.",
+    "kkkbbbbbbkkk",
+    "kBbbbbbbbbBk",
+    "kBbbbbbbbbBk",
+    "kkkkk..kkkkk",
+  ]},
+  mech: { p:{k:K,g:'#9aa9bf',G:'#d5deeb',r:'#ef476f',y:'#ffd166'}, r:[
+    "..kk....kk..",
+    "..krk..krk..",
+    ".kkkkkkkkkk.",
+    ".kGGGGGGGGk.",
+    ".kGrrGGrrGk.",
+    ".kGGGGGGGGk.",
+    "kkkkkkkkkkkk",
+    "kgkGGyyGGkgk",
+    "kgkGGyyGGkgk",
+    "kkkGGGGGGkkk",
+    "...kgk.kgk..",
+    "..kkkk.kkkk.",
+  ]},
+  beartrain: { p:{k:K,r:'#d62828',R:'#ff5c5c',y:'#ffd166',b:'#a86b3c',d:'#3b3b4f'}, r:[
+    "......kk.kk.",
+    "......kbkbk.",
+    ".kk...kbbbk.",
+    ".kdk..kbkbk.",
+    "kkkkkkkbbbk.",
+    ...TRAIN_BODY,
+  ]},
+  santaexp: { p:{k:K,r:'#2fa860',R:'#5fd38a',y:'#ffd166',d:'#3b3b4f',h:'#e63946',w:'#ffffff',b:'#7ec8ff'}, r:[
+    "........kw..",
+    "......khhk..",
+    ".kk..khhhhk.",
+    ".kdk.kwwwwk.",
+    "kkkkkkbbbbk.",
+    ...TRAIN_BODY,
+  ]},
+  robobear: { p:{k:K,b:'#a86b3c',B:'#d29a62',w:'#f1d3a8',G:'#d5deeb',r:'#ef476f',c:'#4cc9f0'}, r:[
+    ".kkk....kkk.",
+    "kBbk....kbBk",
+    "kbbkkkkkkbbk",
+    ".kbcbbbbcbk.",
+    "kbbbwwwwbbbk",
+    ".kbbwkkwbbk.",
+    "..kkkkkkkk..",
+    ".kGGGGGGGGk.",
+    ".kGrGGGGrGk.",
+    ".kGGGGGGGGk.",
+    ".kkkkkkkkkk.",
+    "..kk....kk..",
+  ]},
+  giftTrain: { p:{k:K,X:'#2fa860',x:'#1e7a44',Y:'#e63946',y:'#a4161a'}, r:GIFT_ROWS },
+  giftBear:  { p:{k:K,X:'#e63946',x:'#a4161a',Y:'#ffd166',y:'#e0a526'}, r:GIFT_ROWS },
+  giftRobot: { p:{k:K,X:'#3a86ff',x:'#2361c4',Y:'#f1f5ff',y:'#b9c6e0'}, r:GIFT_ROWS },
+  giftStar:  { p:{k:K,X:'#7b2cbf',x:'#5a189a',Y:'#ffd166',y:'#e0a526'}, r:GIFT_ROWS },
+  giftGold:  { p:{k:K,X:'#ffd166',x:'#e0a526',Y:'#e63946',y:'#a4161a'}, r:GIFT_ROWS },
+  hammer: { p:{k:K,h:'#dfe6ef',H:'#8d99ae',s:'#a0522d'}, r:[
+    "............",
+    ".kkkkkkk....",
+    ".kHhhhhhk...",
+    ".kHhhhhhk...",
+    ".kkkkkkkk...",
+    "...kssk.....",
+    "...kssk.....",
+    "...kssk.....",
+    "...kssk.....",
+    "...kssk.....",
+    "...kssk.....",
+    "...kkkk.....",
+  ]},
+  comb: { p:{k:K,g:'#c9a227',G:'#ffd166',p:'#ff4d8d'}, r:[
+    "....kkkk....",
+    ".kk.kGGk.kk.",
+    ".kGkkGGkkGk.",
+    "..kGGggGGk..",
+    "kkkGkkkkGkkk",
+    "kGGgkppkgGGk",
+    "kGGgkppkgGGk",
+    "kkkGkkkkGkkk",
+    "..kGGggGGk..",
+    ".kGkkGGkkGk.",
+    ".kk.kGGk.kk.",
+    "....kkkk....",
+  ]},
+  paint: { p:{k:K,g:'#9aa9bf',y:'#ffd166',Y:'#e0a526'}, r:[
+    "............",
+    "...kkkkkk...",
+    "..k......k..",
+    ".kkkkkkkkkk.",
+    ".kyyyyyyyyk.",
+    ".kgyyYyyygk.",
+    ".kggggYgggk.",
+    ".kggggggggk.",
+    "..kggggggk..",
+    "..kggggggk..",
+    "..kkkkkkkk..",
+    "............",
+  ]},
+  sorter: { p:{k:K,w:'#4cc9f0',W:'#ffd166'}, r:[
+    "............",
+    ".......kk...",
+    "kkkkkkkkwk..",
+    "kwwwwwwwwwk.",
+    "kkkWWkkkwk..",
+    "..kWWk.kk...",
+    "..kWWk......",
+    "..kWWk......",
+    "kkkWWkkk....",
+    ".kWWWWk.....",
+    "..kWWk......",
+    "...kk.......",
+  ]},
+  elf: { p:{k:K,g:'#2fa860',s:'#f1d3a8',w:'#ffffff',r:'#e63946',y:'#ffd166'}, r:[
+    "........kwk.",
+    ".......kgk..",
+    "......kggk..",
+    "....kkgggk..",
+    "...kwwwwwwk.",
+    "...kssssssk.",
+    "...kskssksk.",
+    "...kssrrssk.",
+    "..kgggyygggk",
+    ".ksgggggggsk",
+    "...kgk.kgk..",
+    "..kkkk.kkkk.",
+  ]},
+  crate: { p:{k:K,w:'#8a5a2b',W:'#b07a44',d:'#5e3b1a'}, r:[
+    "kkkkkkkkkkkkkkkk",
+    "kWWWWWWWWWWWWWWk",
+    "kWddddddddddddWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWddddddddddddWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWddddddddddddWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWdwwwwwwwwwwdWk",
+    "kWddddddddddddWk",
+    "kWWWWWWWWWWWWWWk",
+    "kkkkkkkkkkkkkkkk",
+  ]},
+  sleigh: { p:{k:K,r:'#c1121f',R:'#ff4d5a',y:'#ffd166',g:'#2fa860',G:'#e63946'}, r:[
+    "................",
+    "....kkk.........",
+    "...kgggk.kkk....",
+    "...kgGgkkGGGk...",
+    "kk.kgggkkGGGkk..",
+    "kRk.kkk..kkkkRk.",
+    "kRRkkkkkkkkkRrk.",
+    "kRRRRRRRRRRRrrk.",
+    "krrrrrrrrrrrrrk.",
+    ".krrryyyyyrrrk..",
+    "..kkkkkkkkkkk...",
+    "...y.....y......",
+    "...y.....y.....y",
+    ".yyyyyyyyyyyyyyy",
+    "................",
+    "................",
+  ]},
+  house: { p:{k:K,r:'#e63946',R:'#ff6b6b',w:'#ffffff',B:'#b07a44',y:'#ffd166',g:'#2fa860'}, r:[
+    "................",
+    ".......kk.......",
+    "......kwwk......",
+    ".....kwwwwk.....",
+    "....kwrrrrwk....",
+    "...kwrrRrrrwk...",
+    "..kwrrrrrRrrwk..",
+    ".kwrrRrrrrrrrwk.",
+    "kkkkkkkkkkkkkkkk",
+    ".kBBBBBBBBBBBBk.",
+    ".kBkkkBBBBkkkBk.",
+    ".kBkyykBBkyykBk.",
+    ".kBkkkBkkBkkkBk.",
+    ".kBBBBBkgkBBBBk.",
+    ".kBBBBBkgkBBBBk.",
+    ".kkkkkkkkkkkkkk.",
+  ]},
+  snowman: { p:{k:K,w:'#ffffff',W:'#c9d6ea',o:'#ff7b00',r:'#e63946',h:'#3b3b4f'}, r:[
+    "................",
+    ".....kkkkk......",
+    ".....khhhk......",
+    "....kkkkkkk.....",
+    ".....kwwwk......",
+    "....kwkwkwk.....",
+    "....kwwoook.....",
+    "....krrrrrk.....",
+    "...kwwrrwwwk....",
+    "..kwwwkwwwwk....",
+    ".kwwwwwwwwwWk...",
+    ".kwwwwkwwwwWk...",
+    ".kwwwwwwwwwWk...",
+    "..kWwwwwwwWk....",
+    "...kkkkkkkk.....",
+    "................",
+  ]},
+  lamp: { p:{k:K,y:'#ffd166',Y:'#fff3b0',g:'#3b4166',r:'#e63946',w:'#ffffff'}, r:[
+    "................",
+    "......kkkk......",
+    ".....kyYYyk.....",
+    ".....kYYYYk.....",
+    ".....kyYYyk.....",
+    "......kkkk......",
+    "......krwk......",
+    "......kwrk......",
+    "......krwk......",
+    "......kwrk......",
+    "......krwk......",
+    "......kwrk......",
+    "......krwk......",
+    ".....kkkkkk.....",
+    "....kggggggk....",
+    "....kkkkkkkk....",
+  ]},
+  fish: { p:{k:K,b:'#4cc9f0',B:'#90e0ef',w:'#ffffff'}, r:[
+    "............",
+    "............",
+    "....kkkk....",
+    "..kkBBBBk.kk",
+    ".kwkBBBBBkbk",
+    "kBBBBBBBBkbk",
+    "kbbbbbbbbkbk",
+    ".kbbbbbbbkkk",
+    "..kkbbbbk.kk",
+    "....kkkk....",
+    "............",
+    "............",
+  ]},
+  goldfish: { p:{k:K,b:'#e0a526',B:'#ffd166',w:'#ffffff'}, r:[
+    "............",
+    "............",
+    "....kkkk....",
+    "..kkBBBBk.kk",
+    ".kwkBBBBBkbk",
+    "kBBBBBBBBkbk",
+    "kbbbbbbbbkbk",
+    ".kbbbbbbbkkk",
+    "..kkbbbbk.kk",
+    "....kkkk....",
+    "............",
+    "............",
+  ]},
+  chest: { p:{k:K,b:'#8a5a2b',B:'#b07a44',y:'#ffd166'}, r:[
+    "............",
+    "............",
+    ".kkkkkkkkkk.",
+    "kBBBBBBBBBBk",
+    "kbbbbbbbbbbk",
+    "kkkkkyykkkkk",
+    "kyBBkyykBByk",
+    "kyBBBkkBBByk",
+    "kybbbbbbbbyk",
+    "kybbbbbbbbyk",
+    "kkkkkkkkkkkk",
+    "............",
+  ]},
+  coin: { p:{k:K,y:'#ffd166',Y:'#e09f1f',w:'#fff3b0'}, r:[
+    "....kkkk....",
+    "..kkyyyykk..",
+    ".kywwyyyyYk.",
+    ".kwyyyyyyYk.",
+    "kyyyyYYyyyYk",
+    "kyyyYyyYyyYk",
+    "kyyyYyyYyyYk",
+    "kyyyyYYyyyYk",
+    ".kyyyyyyyYk.",
+    ".kYyyyyyYYk.",
+    "..kkYYYYkk..",
+    "....kkkk....",
+  ]},
+  del: { p:{k:K,r:'#ef476f'}, r:[
+    "............",
+    ".kk......kk.",
+    ".krk....krk.",
+    "..krk..krk..",
+    "...krkkrk...",
+    "....krrk....",
+    "....krrk....",
+    "...krkkrk...",
+    "..krk..krk..",
+    ".krk....krk.",
+    ".kk......kk.",
+    "............",
+  ]},
+  arrow: { p:{k:K,w:'#ffd166'}, r:[
+    "............",
+    "............",
+    "......kk....",
+    "......kwk...",
+    "kkkkkkkwwk..",
+    "kwwwwwwwwwk.",
+    "kwwwwwwwwwk.",
+    "kkkkkkkwwk..",
+    "......kwk...",
+    "......kk....",
+    "............",
+    "............",
+  ]},
+  belt: { p:{k:K,d:'#3b4166',g:'#7f8ac4',s:'#9aa6c0'}, r:[
+    "............",
+    "............",
+    "ssssssssssss",
+    "kddgddddgddk",
+    "kdddgddddgdk",
+    "kddddgddddgk",
+    "kdddgddddgdk",
+    "kddgddddgddk",
+    "ssssssssssss",
+    ".k..k..k..k.",
+    "............",
+    "............",
+  ]},
+  wrap: { p:{k:K,r:'#e63946',w:'#ffffff',g:'#9aa6c0',p:'#ff4d8d',P:'#ff8fb8'}, r:[
+    "............",
+    "kkkkkkkkkkkk",
+    "krrwwrrwwrrk",
+    "kkkkkkkkkkkk",
+    "kgk......kgk",
+    "kgk......kgk",
+    "kgk.pppp.kgk",
+    "kgkpPPPPpkgk",
+    "kgkpPPPPpkgk",
+    "kgk.pppp.kgk",
+    "kgk......kgk",
+    "kkk......kkk",
+  ]},
+  tree: { p:{k:K,g:'#2d6a4f',G:'#40916c',w:'#ffffff',b:'#6b4226',y:'#ffd166',r:'#e63946'}, r:[
+    ".......yy.......",
+    "......kGGk......",
+    ".....kGwGGk.....",
+    "....kGGGGrGk....",
+    "....kkGGGGkk....",
+    "....kGwGGGGk....",
+    "...kGGGGrGGGk...",
+    "..kGGrGGGGwGGk..",
+    "..kkkGGGGGGkkk..",
+    "...kGGwGGGrGk...",
+    "..kGGGGGGGGGGk..",
+    ".kGrGGGwGGGGrGk.",
+    ".kkkkkkkkkkkkkk.",
+    "......kbbk......",
+    "......kbbk......",
+    "......kkkk......",
+  ]},
+  deer: { p:{k:K,b:'#8b5a2b',B:'#b07a44',r:'#ef476f',a:'#5e3b1a'}, r:[
+    "..........a.a...",
+    "..........aaa...",
+    "...........a....",
+    "..........kbbk..",
+    "..........kbkbr.",
+    ".........kbbbbk.",
+    "..kkkkkkkkbbk...",
+    ".kbbbbbbbbbbk...",
+    "kbBBBBBBBBBbk...",
+    "kbBBBBBBBBBbk...",
+    ".kbbbbbbbbbk....",
+    "..kb.kb.kb.kb...",
+    "..kb.kb.kb.kb...",
+    "..kk.kk.kk.kk...",
+    "................",
+    "................",
+  ]},
+};
+// SPRITES-END
+
+function makeSprite(d, sil) {
+  const h = d.r.length, w = d.r[0].length;
+  let rects = '';
+  d.r.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const c = d.p[row[x]];
+      if (c) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${sil ? '#3b2f5c' : c}"/>`;
+    }
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 4}" height="${h * 4}" shape-rendering="crispEdges">${rects}</svg>`;
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const img = new Image(); img.src = url;
+  return { img, url, w, h };
+}
+const SPR = {};
+for (const k in SPRITE_DATA) SPR[k] = makeSprite(SPRITE_DATA[k]);
+
+// ================= 기본 설정 =================
+const T = 48;
+const WCOLS = 36, WROWS = 22;
+// 8방향: 오른쪽부터 시계 방향 (짝수 = 상하좌우, 홀수 = 대각선)
+const DIRS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+const SAVE_KEY = 'santaFactory_v3';
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = n => Math.floor(n).toLocaleString();
+const POND = { x0:1, y0:8, x1:4, y1:11 };
+
+const MATS = {
+  wood:  { spr:'log',  toy:'train', name:'나무', time:2.4, count:1 },
+  cloth: { spr:'yarn', toy:'bear',  name:'털실', time:2.4, count:2 },
+  metal: { spr:'bolt', toy:'robot', name:'금속', time:3.8, count:1 },
+};
+const BASE = ['train', 'bear', 'robot'];
+const TOYS = {
+  train:     { spr:'train',     gift:'giftTrain', price:12,  name:'기차',     fam:'train' },
+  bear:      { spr:'bear',      gift:'giftBear',  price:7,   name:'곰인형',   fam:'bear' },
+  robot:     { spr:'robot',     gift:'giftRobot', price:35,  name:'로봇',     fam:'robot' },
+  horse:     { spr:'horse',     gift:'giftStar',  price:60,  name:'흔들목마', hidden:'나무 + 털실 합성' },
+  rocket:    { spr:'rocket',    gift:'giftStar',  price:85,  name:'로켓',     hidden:'나무 + 금속 합성' },
+  dog:       { spr:'dog',       gift:'giftStar',  price:85,  name:'태엽 강아지', hidden:'털실 + 금속 합성' },
+  coaster:   { spr:'coaster',   gift:'giftStar',  price:50,  name:'롤러코스터', hidden:'기차 + 기차 합성' },
+  bigbear:   { spr:'bigbear',   gift:'giftStar',  price:40,  name:'왕 곰인형', hidden:'곰인형 + 곰인형 합성' },
+  mech:      { spr:'mech',      gift:'giftStar',  price:150, name:'거대 로봇', hidden:'로봇 + 로봇 합성' },
+  beartrain: { spr:'beartrain', gift:'giftStar',  price:55,  name:'곰돌이 기차', hidden:'기차 + 곰인형 합성' },
+  santaexp:  { spr:'santaexp',  gift:'giftStar',  price:120, name:'산타 열차', hidden:'기차 + 로봇 합성' },
+  robobear:  { spr:'robobear',  gift:'giftStar',  price:100, name:'로봇 곰',   hidden:'곰인형 + 로봇 합성' },
+};
+for (const k in TOYS) if (TOYS[k].hidden) SPR[k + '_sil'] = makeSprite(SPRITE_DATA[k], true);
+const COMBO = { 'cloth+wood':'horse', 'metal+wood':'rocket', 'cloth+metal':'dog', 'train+train':'coaster', 'bear+bear':'bigbear', 'robot+robot':'mech', 'bear+train':'beartrain', 'robot+train':'santaexp', 'bear+robot':'robobear' };
+const FILTERS = ['gift', 'toy', 'raw'];
+const FILTER_INFO = { gift:{ name:'선물', spr:'giftBear' }, toy:{ name:'장난감', spr:'train' }, raw:{ name:'재료', spr:'log' } };
+
+const TOOLS = [
+  { id:'conv',      name:'레일',      spr:'belt',    cost:4,   zone:'in',   hint:'클릭·드래그로 레일을 깔아요. 꺾으면 곡선 레일이 돼요 (대각선은 안 돼요)' },
+  { id:'src_wood',  name:'나무 상자',  spr:'log',     cost:25,  zone:'in',   hint:'나무를 내보내요. 기본 재료' },
+  { id:'src_cloth', name:'털실 상자',  spr:'yarn',    cost:30,  zone:'in',   hint:'털실을 한 번에 2개씩 내보내요' },
+  { id:'src_metal', name:'금속 상자',  spr:'bolt',    cost:50,  zone:'in',   hint:'금속은 느리지만 로봇이 비싸요 (로봇 연구 필요)', lock:'metal' },
+  { id:'toy',       name:'장난감 기계', spr:'hammer',  cost:60,  zone:'in',   hint:'재료 → 장난감. 여러 상자를 붙이면 설치한 순서대로 돌아가요' },
+  { id:'comb',      name:'합성 기계',  spr:'comb',    cost:150, zone:'in',   hint:'장난감 2개나 서로 다른 재료 2개를 합쳐서 비밀 장난감을 만들어요 (합성 연구 필요)', lock:'comb' },
+  { id:'sleigh',    name:'썰매',      spr:'sleigh',  cost:120, zone:'in',   hint:'선물을 받아서 팔아요' },
+  { id:'wrap',      name:'포장 기계',  spr:'wrap',    cost:50,  zone:'rail', hint:'레일 위에 설치! 지나가는 장난감을 선물로 포장해요' },
+  { id:'paint',     name:'페인트 기계', spr:'paint',   cost:120, zone:'rail', hint:'레일 위에 설치! 지나가는 선물을 금색으로 칠해요 (2배 값)' },
+  { id:'sorter',    name:'분류기',    spr:'sorter',  cost:40,  zone:'in',   hint:'고른 종류는 직진, 나머지는 옆으로. 분류기로 다시 클릭하면 종류가 바뀌어요' },
+  { id:'elf',       name:'엘프 일꾼',  spr:'elf',     cost:90,  zone:'rail', hint:'레일 위에 세워요! 지나가는 장난감·선물을 35% 확률로 반짝이로 만들어요 (1.5배 값)' },
+  { id:'house',     name:'엘프 집',   spr:'house',   cost:200, zone:'out',  hint:'공장 밖에 지어요. 엘프가 10초마다 $5를 벌어 와요' },
+  { id:'snowman',   name:'눈사람',    spr:'snowman', cost:80,  zone:'out',  hint:'공장 밖에 세워요. 하나마다 선물 값 +3%' },
+  { id:'lamp',      name:'가로등',    spr:'lamp',    cost:60,  zone:'out',  hint:'공장 밖에 세워요. 하나마다 기계 속도 +4%' },
+  { id:'del',       name:'철거',      spr:'del',     cost:0,   zone:'any',  hint:'클릭한 걸 철거해요 (반값 돌려받기)' },
+];
+const TABS = [
+  { name:'공장',     tools:['conv','src_wood','src_cloth','src_metal','toy','comb','sleigh','del'] },
+  { name:'레일 장치', tools:['wrap','paint','elf','sorter','del'] },
+  { name:'공장 밖',   tools:['house','snowman','lamp','del'], extra:'트리를 클릭하면 베고, 호수를 클릭하면 낚시해요' },
+];
+const ROTATABLE = new Set(['src', 'toy', 'comb', 'sorter']);
+const UPS = [
+  { id:'belt',  name:'레일 속도',   spr:'belt',   base:80,  mul:1.6,  max:10, desc:'레일이 더 빨리 움직여요' },
+  { id:'src',   name:'재료 생산',   spr:'crate',  base:100, mul:1.6,  max:10, desc:'재료 상자가 더 빨리 내보내요' },
+  { id:'mach',  name:'기계 속도',   spr:'hammer', base:120, mul:1.6,  max:10, desc:'장난감·합성 기계가 더 빨라져요' },
+  { id:'price', name:'선물 가격',   spr:'coin',   base:150, mul:1.75, max:15, desc:'선물이 25%씩 더 비싸게 팔려요' },
+  { id:'land',  name:'공장 넓히기', spr:'tree',   base:250, mul:1.7,  max:6,  desc:'공장 땅이 사방으로 한 칸 넓어져요' },
+  { id:'metal', name:'로봇 연구',   spr:'robot',  base:400, mul:1,    max:1,  desc:'금속 상자와 로봇 선물이 열려요' },
+  { id:'comb',  name:'합성 연구',   spr:'comb',   base:600, mul:1,    max:1,  desc:'합성 기계가 열려요. 장난감 2개로 비밀 장난감을!' },
+];
+const upCost = u => Math.round(u.base * Math.pow(u.mul, S.up[u.id] || 0));
+const beltSpeed = () => (1.4 + .3 * S.up.belt) * (S.slow > 0 ? .5 : 1) * (S.boostBelt > 0 ? 1.5 : 1);
+const srcTime = mat => MATS[mat].time * Math.pow(.85, S.up.src);
+const machTime = base => base * Math.pow(.85, S.up.mach) / (1 + .04 * Math.min(15, S.count.lamp)) / (S.boostMach > 0 ? 1.6 : 1);
+const priceMul = () => (1 + .25 * S.up.price) * (1 + .03 * Math.min(15, S.count.snowman));
+
+// ================= 소리 =================
+let AC = null, sfxGain, musicGain, noiseBuf, sfxOn = true, musicOn = true;
+function initAudio() {
+  if (AC) return;
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    sfxGain = AC.createGain(); sfxGain.gain.value = sfxOn ? 1 : 0; sfxGain.connect(AC.destination);
+    musicGain = AC.createGain(); musicGain.gain.value = musicOn ? .5 : 0; musicGain.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * .3, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { AC = null; }
+}
+function osc(f, t, d, type, v, dest) {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(v, t + .005);
+  g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(dest);
+  o.start(t); o.stop(t + d + .05);
+}
+function noise(t, d, v, dest, hp) {
+  const s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(f).connect(g).connect(dest);
+  s.start(t); s.stop(t + d + .02);
+}
+const lastSfx = {};
+function sfx(name, extra) {
+  if (!AC || !sfxOn) return;
+  const t = AC.currentTime;
+  if (lastSfx[name] && t - lastSfx[name] < .06) return;
+  lastSfx[name] = t;
+  const G = sfxGain;
+  switch (name) {
+    case 'place':   osc(520, t, .06, 'square', .05, G); break;
+    case 'remove':  osc(200, t, .1, 'square', .05, G); break;
+    case 'process': osc(700, t, .05, 'triangle', .04, G); break;
+    case 'wrap':    osc(1047, t, .08, 'triangle', .05, G); osc(1568, t + .04, .1, 'triangle', .04, G); break;
+    case 'paint':   osc(880, t, .1, 'sine', .05, G); osc(1320, t + .05, .15, 'sine', .04, G); break;
+    case 'sell':    osc(1319, t, .06, 'square', .025, G); osc(1760, t + .05, .12, 'square', .025, G); break;
+    case 'combo':   osc(660 + (extra || 0) * 80, t, .12, 'triangle', .05, G); break;
+    case 'error':   osc(140, t, .15, 'sawtooth', .05, G); break;
+    case 'chop':    noise(t, .12, .12, G, 300); osc(160, t, .1, 'square', .05, G); break;
+    case 'coin':    osc(1568, t, .08, 'square', .02, G); break;
+    case 'splash':  noise(t, .3, .1, G, 1200); break;
+    case 'buy':     [523,659,784,1047].forEach((f,i) => osc(f, t + i*.06, .15, 'square', .04, G)); break;
+    case 'event':   [523,415,523,415].forEach((f,i) => osc(f, t + i*.1, .1, 'square', .04, G)); break;
+    case 'discover':[523,659,784,1047,1319,1568].forEach((f,i) => osc(f, t + i*.08, .3, 'triangle', .06, G)); noise(t, .5, .04, G, 8000); break;
+    case 'deer':    [784,988,1175,1568].forEach((f,i) => osc(f, t + i*.07, .2, 'triangle', .06, G)); noise(t, .4, .05, G, 8000); break;
+  }
+}
+
+// ----- 배경음악: 징글벨 (1857년 곡, 저작권 만료) 칩튠 편곡 -----
+const N = { G2:98, C3:130.81, D3:146.83, Fs3:185, G3:196, A3:220, B3:246.94, C4:261.63, D4:293.66, E4:329.63, Fs4:369.99, G4:392, A4:440, B4:493.88, C5:523.25, D5:587.33, E5:659.25 };
+const MELODY = [
+  ['D4',1],['B4',1],['A4',1],['G4',1],['D4',3],['D4',.5],['D4',.5],
+  ['D4',1],['B4',1],['A4',1],['G4',1],['E4',4],
+  ['E4',1],['C5',1],['B4',1],['A4',1],['Fs4',4],
+  ['D5',1],['D5',1],['C5',1],['A4',1],['B4',4],
+  ['D4',1],['B4',1],['A4',1],['G4',1],['D4',4],
+  ['D4',1],['B4',1],['A4',1],['G4',1],['E4',3],['E4',1],
+  ['E4',1],['C5',1],['B4',1],['A4',1],['D5',1],['D5',1],['D5',1],['D5',1],
+  ['E5',1],['D5',1],['C5',1],['A4',1],['G4',2],['D5',2],
+  ['B4',1],['B4',1],['B4',2],['B4',1],['B4',1],['B4',2],
+  ['B4',1],['D5',1],['G4',1.5],['A4',.5],['B4',4],
+  ['C5',1],['C5',1],['C5',1.5],['C5',.5],['C5',1],['B4',1],['B4',1],['B4',.5],['B4',.5],
+  ['B4',1],['A4',1],['A4',1],['B4',1],['A4',2],['D5',2],
+  ['B4',1],['B4',1],['B4',2],['B4',1],['B4',1],['B4',2],
+  ['B4',1],['D5',1],['G4',1.5],['A4',.5],['B4',4],
+  ['C5',1],['C5',1],['C5',1.5],['C5',.5],['C5',1],['B4',1],['B4',1],['B4',.5],['B4',.5],
+  ['D5',1],['D5',1],['C5',1],['A4',1],['G4',4],
+];
+const CHORDS = ['G','G','G','C','C','D','D','G','G','G','G','C','C','D','D','G',
+                'G','G','G','G','C','G','D','D','G','G','G','G','C','G','D','G'];
+const BASS = { G:['G2','D3'], C:['C3','G3'], D:['D3','A3'] };
+const STAB = { G:['G3','B3','D4'], C:['G3','C4','E4'], D:['Fs3','A3','D4'] };
+const BEAT = 60 / 150, LOOP = 128;
+let SONG = null, songIdx = 0, songStart = 0, musicTimer = null;
+function buildSong() {
+  const ev = [];
+  let b = 0;
+  for (const [n, d] of MELODY) { ev.push({ b, k:'mel', f:N[n], d }); b += d; }
+  CHORDS.forEach((c, i) => {
+    const s = i * 4;
+    ev.push({ b:s, k:'bass', f:N[BASS[c][0]] }, { b:s + 2, k:'bass', f:N[BASS[c][1]] });
+    ev.push({ b:s + 1, k:'stab', c }, { b:s + 3, k:'stab', c });
+  });
+  for (let i = 0; i < LOOP * 2; i++) ev.push({ b:i * .5, k:'bell', acc: i % 2 === 1 });
+  return ev.sort((a, c) => a.b - c.b);
+}
+function playEv(e, t) {
+  const G = musicGain;
+  if (e.k === 'mel') { osc(e.f, t, Math.min(e.d * BEAT * .9, .9), 'square', .04, G); osc(e.f * 2, t, .25, 'sine', .02, G); }
+  else if (e.k === 'bass') osc(e.f, t, BEAT * 1.6, 'triangle', .15, G);
+  else if (e.k === 'stab') STAB[e.c].forEach(n => osc(N[n], t, .16, 'square', .012, G));
+  else noise(t, e.acc ? .09 : .04, e.acc ? .05 : .025, G, 7000);
+}
+function startMusic() {
+  if (!AC || musicTimer) return;
+  SONG = buildSong(); songIdx = 0; songStart = AC.currentTime + .2;
+  musicTimer = setInterval(() => {
+    const ahead = AC.currentTime + .4;
+    for (;;) {
+      const e = SONG[songIdx], t = songStart + e.b * BEAT;
+      if (t > ahead) break;
+      if (t > AC.currentTime - .05) playEv(e, t);
+      if (++songIdx >= SONG.length) { songIdx = 0; songStart += LOOP * BEAT; }
+    }
+  }, 50);
+}
+
+// ================= 게임 상태 =================
+let S;
+function bounds() { const l = S.up.land; return { x0: 11 - l, y0: 6 - l, x1: 25 + l, y1: 15 + l }; }
+function newState() {
+  const emptyGrid = () => Array.from({ length: WROWS }, () => Array(WCOLS).fill(null));
+  const s = {
+    grid: emptyGrid(),
+    money: 500, gifts: 0, nid: 1, found: {},
+    up: { belt:0, src:0, mach:0, price:0, land:0, metal:0, comb:0 },
+    count: { lamp:0, snowman:0, house:0 },
+    running: false, slow: 0, clock: 0, earn: [], eventT: 50, deerT: 40,
+    boostBelt: 0, boostMach: 0, combo: 0, comboLast: -9, chopped: {}, fishCD: 0,
+  };
+  s.grid[10][24] = { type:'sleigh', fixed:true, cost:0, id:1 };
+  return s;
+}
+S = newState();
+
+function makeBuilding(id, dir) {
+  if (id === 'conv') return { type:'conv', dir: dir - dir % 2, item:null, over:null };
+  if (id.startsWith('src_')) return { type:'src', mat:id.slice(4), dir, queue:[], timer:0 };
+  if (id === 'toy') return { type:'toy', dir, inp:null, out:null, prog:0 };
+  if (id === 'comb') return { type:'comb', dir, slots:[], out:null, prog:0 };
+  if (id === 'sorter') return { type:'sorter', dir, item:null, filter:'gift' };
+  if (id === 'house') return { type:'house', timer: Math.random() * 10 };
+  return { type:id };
+}
+function recount() {
+  S.count = { lamp:0, snowman:0, house:0 };
+  S.grid.forEach(r => r.forEach(b => { if (b && b.type in S.count) S.count[b.type]++; }));
+}
+function save() {
+  if (!S.running) return;
+  try {
+    const g = S.grid.map(r => r.map(b => b ? { type:b.type, dir:b.dir, mat:b.mat, over:b.over, filter:b.filter, fixed:b.fixed, cost:b.cost, id:b.id } : null));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found }));
+  } catch (e) {}
+}
+function loadSave() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!d || d.v !== 3) return null;
+    const s = newState();
+    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {};
+    Object.assign(s.up, d.up);
+    s.grid = d.g.map(r => r.map(b => {
+      if (!b || b.type === 'bridge') return null;
+      const toolId = b.type === 'src' ? 'src_' + b.mat : b.type;
+      const nb = makeBuilding(toolId, b.dir || 0);
+      nb.dir = b.dir; nb.cost = b.cost; nb.id = b.id; nb.fixed = b.fixed;
+      if (b.over) nb.over = b.over;
+      if (b.filter) nb.filter = b.filter;
+      return nb;
+    }));
+    return s;
+  } catch (e) { return null; }
+}
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+
+// ================= 효과 =================
+let parts = [], floats = [], shake = 0, bannerTimer = 0, deer = null, FRAME = 0;
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 50 + Math.random() * 150;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, life: .5 + Math.random() * .4, max: .9, color, size: 3 });
+  }
+}
+function floatText(x, y, text, color) { floats.push({ x, y, text, color, life: 1.2 }); }
+function banner(text, gold) { const b = $('banner'); b.textContent = text; b.classList.add('show'); b.classList.toggle('gold', !!gold); bannerTimer = 2.8; }
+function addMoney(n) { S.money += n; S.earn.push({ t: S.clock, a: n }); }
+function warn(it, x, y, text) {
+  if (it.warned) return;
+  it.warned = true;
+  const [cx, cy] = tc(x, y);
+  floatText(cx, cy - 20, text, '#ff6b6b'); sfx('error');
+}
+function discover(type) {
+  if (!TOYS[type].hidden || S.found[type]) return;
+  S.found[type] = true;
+  banner('히든 장난감 발견! ' + TOYS[type].name, true);
+  sfx('discover');
+  buildBook(); save();
+}
+
+// ================= 칸 · 건물 =================
+const inWorld = (x, y) => x >= 0 && y >= 0 && x < WCOLS && y < WROWS;
+function getB(x, y) { return inWorld(x, y) ? S.grid[y][x] : null; }
+function canBuild(x, y) { const b = bounds(); return x >= b.x0 && y >= b.y0 && x < b.x1 && y < b.y1; }
+const isPond = (x, y) => x >= POND.x0 && x < POND.x1 && y >= POND.y0 && y < POND.y1;
+const isOutside = (x, y) => inWorld(x, y) && !canBuild(x, y);
+const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0);
+function treeSpot(x, y) {
+  const b = bounds();
+  if (!inWorld(x, y) || isPond(x, y)) return false;
+  if (x >= b.x0 - 1 && y >= b.y0 - 1 && x < b.x1 + 1 && y < b.y1 + 1) return false;
+  return hash(x, y) % 5 === 0;
+}
+const treeAt = (x, y) => treeSpot(x, y) && !getB(x, y) && !((S.chopped[x + ',' + y] || 0) > S.clock);
+const isLocked = t => t.lock && !S.up[t.lock];
+const tc = (x, y) => [x * T + T / 2, y * T + T / 2];
+const toolDef = id => TOOLS.find(t => t.id === id);
+
+function placeCheck(def, x, y) {
+  if (!inWorld(x, y) || getB(x, y)) return '';
+  if (def.zone === 'in' && !canBuild(x, y)) return '공장 안에 지어요';
+  if (def.zone === 'out') {
+    if (!isOutside(x, y) || isPond(x, y)) return '공장 밖에 지어요';
+    if (treeAt(x, y)) return '트리를 먼저 베어요';
+  }
+  return null;
+}
+function place(x, y, dir) {
+  const def = toolDef(tool);
+  if (!def || def.zone === 'rail' || def.zone === 'any' || isLocked(def)) return;
+  const [cx, cy] = tc(x, y);
+  const why = placeCheck(def, x, y);
+  if (why === '') return;
+  if (why) { floatText(cx, cy, why, '#ff6b6b'); return; }
+  if (S.money < def.cost) { floatText(cx, cy, '돈이 부족해요!', '#ff6b6b'); sfx('error'); return; }
+  S.money -= def.cost;
+  const b = makeBuilding(tool, dir);
+  b.cost = def.cost; b.id = ++S.nid;
+  S.grid[y][x] = b;
+  recount();
+  burst(cx, cy, '#ffffff', 5); sfx('place');
+}
+function placeOver(x, y, kind) {
+  const b = getB(x, y), [cx, cy] = tc(x, y), cost = toolDef(kind).cost;
+  if (!b || b.type !== 'conv') { floatText(cx, cy, '레일 위에 설치해요!', '#ff6b6b'); sfx('error'); return; }
+  if (b.over) return;
+  if (S.money < cost) { floatText(cx, cy, '돈이 부족해요!', '#ff6b6b'); sfx('error'); return; }
+  S.money -= cost; b.over = kind;
+  burst(cx, cy, kind === 'wrap' ? '#ff4d8d' : kind === 'elf' ? '#2fa860' : '#ffd166', 10); sfx('place');
+}
+function removeAt(x, y) {
+  const b = getB(x, y);
+  const [cx, cy] = tc(x, y);
+  if (!b) return;
+  if (b.fixed) { floatText(cx, cy, '기본 썰매는 못 치워요', '#ff6b6b'); return; }
+  if (b.type === 'conv' && b.over) { S.money += Math.floor(toolDef(b.over).cost / 2); b.over = null; }
+  else { S.money += Math.floor((b.cost || 0) / 2); S.grid[y][x] = null; recount(); }
+  burst(cx, cy, '#b9a9d6', 8); sfx('remove');
+}
+function chop(x, y) {
+  S.chopped[x + ',' + y] = S.clock + 45;
+  const m = 6 + Math.floor(Math.random() * 10);
+  addMoney(m);
+  const [cx, cy] = tc(x, y);
+  floatText(cx, cy - 16, '+$' + m, '#ffd166');
+  burst(cx, cy, '#40916c', 14); burst(cx, cy, '#ffffff', 8);
+  sfx('chop');
+}
+
+// ================= 레일 =================
+function feeds(nx, ny, tx, ty) {
+  const n = getB(nx, ny);
+  if (!n || n.dir === undefined) return false;
+  return nx + DIRS[n.dir][0] === tx && ny + DIRS[n.dir][1] === ty;
+}
+function visualEntry(x, y, b) {
+  const back = (b.dir + 4) % 8;
+  if (feeds(x + DIRS[back][0], y + DIRS[back][1], x, y)) return back;
+  for (const s of [(b.dir + 2) % 8, (b.dir + 6) % 8])
+    if (feeds(x + DIRS[s][0], y + DIRS[s][1], x, y)) return s;
+  return back;
+}
+// 레일 위 위치: entry 쪽에서 dir 쪽 가장자리까지 t(0~1). 꺾이면 곡선
+function pathPoint(x, y, entry, dir, t) {
+  const [cx, cy] = tc(x, y), e = DIRS[entry], o = DIRS[dir];
+  if (entry % 2 === 1 || entry === (dir + 4) % 8) {
+    const sx = cx + e[0] * T / 2, sy = cy + e[1] * T / 2, ex = cx + o[0] * T / 2, ey = cy + o[1] * T / 2;
+    return { x: sx + (ex - sx) * t, y: sy + (ey - sy) * t, a: Math.atan2(ey - sy, ex - sx) };
+  }
+  const kx = cx + (e[0] + o[0]) * T / 2, ky = cy + (e[1] + o[1]) * T / 2;
+  const a0 = Math.atan2(-o[1], -o[0]);
+  let da = Math.atan2(-e[1], -e[0]) - a0;
+  while (da > Math.PI) da -= 2 * Math.PI;
+  while (da < -Math.PI) da += 2 * Math.PI;
+  const a = a0 + da * t;
+  return { x: kx + Math.cos(a) * T / 2, y: ky + Math.sin(a) * T / 2, a: a + (da > 0 ? Math.PI / 2 : -Math.PI / 2), kx, ky, a0, da };
+}
+
+// ================= 물건 이동 =================
+// 기계에 여러 곳에서 들어올 때: 설치 번호(id)가 빠른 순서대로 돌아가며 받기
+function rrAccept(m, from, free) {
+  if (!m.wait) m.wait = {};
+  m.wait[from.id] = FRAME;
+  if (!free) return false;
+  const ids = [];
+  for (const k in m.wait) { if (FRAME - m.wait[k] <= 1) ids.push(+k); else delete m.wait[k]; }
+  ids.sort((a, c) => a - c);
+  let next = ids.find(i => i > (m.last || 0));
+  if (next === undefined) next = ids[0];
+  if (next !== from.id) return false;
+  m.last = from.id; delete m.wait[from.id];
+  return true;
+}
+function push(x, y, dir, it, from) {
+  const nx = x + DIRS[dir][0], ny = y + DIRS[dir][1];
+  const entry = (dir + 4) % 8;
+  const b = getB(nx, ny);
+  if (!b) return false;
+  switch (b.type) {
+    case 'conv':
+      if (b.item || b.dir === entry) return false;
+      it.t = 0; it.entry = entry; it.wait = 0;
+      b.item = it;
+      return true;
+    case 'sorter':
+      if (b.item) return false;
+      b.item = it;
+      return true;
+    case 'toy':
+      if (it.kind !== 'raw') { warn(it, nx, ny, '재료만 넣어요!'); return false; }
+      if (!rrAccept(b, from, !b.inp)) return false;
+      b.inp = it; b.prog = 0;
+      return true;
+    case 'comb': {
+      // 기본 장난감 2개, 또는 서로 다른 재료 2개만 합성 가능
+      const ok = it.kind === 'raw' || (it.kind === 'toy' && BASE.includes(it.type));
+      const fits = ok && (b.slots.length !== 1 || COMBO[[b.slots[0], it.type].sort().join('+')]);
+      if (!fits) { warn(it, nx, ny, '이건 합성이 안 돼요!'); return false; }
+      if (!rrAccept(b, from, b.slots.length < 2)) return false;
+      b.slots.push(it.type);
+      return true;
+    }
+    case 'sleigh':
+      sell(it, nx, ny);
+      return true;
+  }
+  return false;
+}
+function sell(it, x, y) {
+  const [cx, cy] = tc(x, y);
+  if (it.kind === 'gift') {
+    const toy = TOYS[it.type];
+    let p = toy.price * priceMul() * (it.gold ? 2 : 1) * (1 + .5 * ((it.wraps || 1) - 1)) * (it.shiny ? 1.5 : 1);
+    const fam = toy.fam || 'hidden';
+    if (fam === 'bear' || fam === 'hidden') {
+      S.combo = S.clock - S.comboLast < 3 ? Math.min(S.combo + 1, 10) : 1;
+      S.comboLast = S.clock;
+      p *= 1 + .1 * (S.combo - 1);
+      if (S.combo > 1) { floatText(cx, cy - 34, '콤보 x' + S.combo, '#ff8fb1'); sfx('combo', S.combo); }
+    }
+    if (fam === 'train' || fam === 'hidden') S.boostBelt = Math.min(S.boostBelt + 3, 8);
+    if (fam === 'robot' || fam === 'hidden') S.boostMach = Math.min(S.boostMach + 3, 8);
+    p = Math.round(p);
+    addMoney(p); S.gifts++;
+    floatText(cx, cy - 16, (toy.hidden ? toy.name + ' ' : '') + '+$' + p, it.gold || toy.hidden ? '#ffe066' : '#ffd166');
+    burst(cx, cy, '#ffd166', toy.hidden ? 30 : 10);
+    if (toy.hidden) burst(cx, cy, '#c77dff', 20);
+    sfx('sell');
+  } else if (it.kind === 'toy') {
+    addMoney(2); floatText(cx, cy - 16, '+$2 포장 안 됨', '#b9a9d6'); sfx('sell');
+  } else {
+    floatText(cx, cy - 16, '재료는 못 팔아요', '#ff6b6b'); sfx('error');
+  }
+}
+
+// ================= 사건 =================
+function spawnDeer() {
+  const fromLeft = Math.random() < .5;
+  deer = { x: fromLeft ? -80 : W + 80, y: 100 + Math.random() * H * .3, vx: fromLeft ? 170 : -170, t: 0 };
+}
+function hitDeer(sx, sy) { return deer && Math.abs(sx - deer.x) < 40 && Math.abs(sy - deer.y) < 36; }
+function catchDeer() {
+  const bonus = Math.max(50, Math.round(incomePerMin() * .6));
+  addMoney(bonus);
+  banner('루돌프 보너스! +$' + fmt(bonus));
+  const w = screenToWorld(deer.x, deer.y);
+  burst(w.x, w.y, '#ffd166', 30); burst(w.x, w.y, '#ef476f', 15);
+  sfx('deer');
+  deer = null;
+}
+function incomePerMin() { return S.earn.reduce((s, e) => s + e.a, 0); }
+
+// ----- 얼음 낚시 -----
+let fish = null;
+function openFishing() {
+  if (S.fishCD > 0) { const [cx, cy] = tc(2, 9); floatText(cx, cy, Math.ceil(S.fishCD) + '초 뒤에 다시 낚아요', '#90e0ef'); return; }
+  fish = { pos: 0, v: 1.3, zs: .15 + Math.random() * .6, zw: .16, active: true };
+  $('fishZone').style.left = fish.zs * 100 + '%'; $('fishZone').style.width = fish.zw * 100 + '%';
+  $('fishMsg').innerHTML = '';
+  $('fishBtn').disabled = false;
+  $('fishModal').classList.remove('hidden');
+}
+function closeFishing() { fish = null; $('fishModal').classList.add('hidden'); }
+function catchFish() {
+  if (!fish || !fish.active) return;
+  fish.active = false; S.fishCD = 12; $('fishBtn').disabled = true;
+  const hit = fish.pos >= fish.zs && fish.pos <= fish.zs + fish.zw;
+  const msg = (spr, text) => `<img src="${SPR[spr].url}" alt="">${text}`;
+  if (!hit) { $('fishMsg').innerHTML = '놓쳤다!'; sfx('error'); }
+  else {
+    const r = Math.random();
+    let m, html;
+    if (r < .05) { m = 500; html = msg('goldfish', '황금 물고기! +$500'); sfx('discover'); }
+    else if (r < .3) { m = 100 + Math.floor(Math.random() * 150); html = msg('chest', '보물 상자! +$' + m); sfx('buy'); }
+    else { m = 20 + Math.floor(Math.random() * 30); html = msg('fish', '물고기! +$' + m); sfx('splash'); }
+    addMoney(m); $('fishMsg').innerHTML = html;
+    const [cx, cy] = tc(2, 9); burst(cx, cy, '#90e0ef', 20);
+  }
+  setTimeout(() => { if (fish && !fish.active) closeFishing(); }, 1400);
+}
+
+// ================= 업데이트 =================
+let W = 0, H = 0, DPR = 1;
+const cam = { x: 0, y: 0, z: 1 };
+const snow = Array.from({ length: 110 }, () => ({ x: Math.random() * 2000, y: Math.random() * 1200, s: 25 + Math.random() * 45, w: Math.random() * 6, r: Math.random() < .3 ? 3 : 2 }));
+
+function update(dt, now) {
+  const bl = S.slow > 0;
+  for (const f of snow) {
+    f.y += f.s * dt * (bl ? 3 : 1);
+    f.x += Math.sin(now * .001 + f.w) * 12 * dt + (bl ? 140 * dt : 0);
+    if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
+    if (f.x > W) f.x = 0;
+  }
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 280 * dt; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+  for (const f of floats) { f.y -= 28 * dt; f.life -= dt; }
+  floats = floats.filter(f => f.life > 0);
+  if (shake > 0) shake = Math.max(0, shake - dt * 30);
+  if (bannerTimer > 0 && (bannerTimer -= dt) <= 0) $('banner').classList.remove('show');
+  if (fish && fish.active) {
+    fish.pos += fish.v * dt;
+    if (fish.pos > 1) { fish.pos = 1; fish.v = -fish.v; }
+    if (fish.pos < 0) { fish.pos = 0; fish.v = -fish.v; }
+    $('fishNeedle').style.left = fish.pos * 100 + '%';
+  }
+  if (!S.running) return;
+
+  FRAME++;
+  S.clock += dt;
+  S.earn = S.earn.filter(e => S.clock - e.t < 60);
+  for (const k of ['slow', 'boostBelt', 'boostMach', 'fishCD']) if (S[k] > 0) S[k] = Math.max(0, S[k] - dt);
+  if (S.clock - S.comboLast > 3) S.combo = 0;
+  const spd = beltSpeed();
+
+  for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) {
+    const b = S.grid[y][x];
+    if (!b) continue;
+    switch (b.type) {
+      case 'conv': {
+        const it = b.item;
+        if (!it) break;
+        const pt = it.t;
+        it.t = Math.min(1, it.t + dt * spd);
+        if (b.over && pt < .5 && it.t >= .5) {
+          const p = pathPoint(x, y, it.entry, b.dir, .5);
+          if (b.over === 'wrap' && (it.kind === 'toy' || (it.kind === 'gift' && (it.wraps || 1) < 5))) {
+            if (it.kind === 'toy') { it.kind = 'gift'; it.wraps = 1; }
+            else { it.wraps = (it.wraps || 1) + 1; floatText(p.x, p.y - 16, it.wraps + '겹!', '#ff8fb1'); }
+            burst(p.x, p.y, '#ff4d8d', 10); sfx('wrap');
+          }
+          else if (b.over === 'paint' && it.kind === 'gift' && !it.gold) { it.gold = true; burst(p.x, p.y, '#ffd166', 12); sfx('paint'); }
+          else if (b.over === 'elf' && it.kind !== 'raw' && !it.shiny && Math.random() < .35) {
+            it.shiny = true; burst(p.x, p.y, '#fff3b0', 12); floatText(p.x, p.y - 16, '반짝!', '#fff3b0'); sfx('paint');
+          }
+        }
+        if (it.t >= 1) { if (push(x, y, b.dir, it, b)) b.item = null; else it.wait += dt; }
+        break;
+      }
+      case 'src':
+        if (!b.queue.length && (b.timer += dt) >= srcTime(b.mat)) {
+          b.timer = 0;
+          for (let i = 0; i < MATS[b.mat].count; i++) b.queue.push({ kind:'raw', type:b.mat });
+        }
+        if (b.queue.length && push(x, y, b.dir, b.queue[0], b)) b.queue.shift();
+        break;
+      case 'toy':
+        if (b.inp && !b.out && (b.prog += dt / machTime(1.5)) >= 1) {
+          b.prog = 0;
+          const type = MATS[b.inp.type].toy;
+          b.out = { kind:'toy', type };
+          b.inp = null;
+          const [cx, cy] = tc(x, y);
+          burst(cx, cy, TOYS[type].hidden ? '#c77dff' : '#4cc9f0', TOYS[type].hidden ? 24 : 8);
+          sfx('process');
+          discover(type);
+        }
+        if (b.out && push(x, y, b.dir, b.out, b)) b.out = null;
+        break;
+      case 'comb':
+        if (b.slots.length === 2 && !b.out && (b.prog += dt / machTime(3)) >= 1) {
+          b.prog = 0;
+          const type = COMBO[b.slots.slice().sort().join('+')];
+          b.out = { kind:'toy', type };
+          b.slots = [];
+          const [cx, cy] = tc(x, y);
+          burst(cx, cy, '#c77dff', 24); sfx('process');
+          discover(type);
+        }
+        if (b.out && push(x, y, b.dir, b.out, b)) b.out = null;
+        break;
+      case 'sorter':
+        if (b.item) {
+          const order = b.item.kind === b.filter ? [b.dir] : [(b.dir + 2) % 8, (b.dir + 6) % 8];
+          for (const d of order) if (push(x, y, d, b.item, b)) { b.item = null; break; }
+        }
+        break;
+      case 'house':
+        if ((b.timer += dt) >= 10) {
+          b.timer = 0; addMoney(5);
+          const [cx, cy] = tc(x, y);
+          floatText(cx, cy - 20, '+$5', '#ffd166'); sfx('coin');
+        }
+        if (Math.random() < dt * 2) { const [cx, cy] = tc(x, y); parts.push({ x: cx + 8, y: cy - 22, vx: 6, vy: -20, life: 1.2, max: 1.2, color: '#dfe6ef', size: 4 }); }
+        break;
+    }
+  }
+
+  if ((S.eventT -= dt) <= 0) { S.eventT = 50 + Math.random() * 30; S.slow = 10; banner('눈보라! 10초 동안 레일이 느려져요'); sfx('event'); }
+  if (deer) {
+    deer.x += deer.vx * dt; deer.t += dt;
+    if (deer.x < -120 || deer.x > W + 120) deer = null;
+  } else if ((S.deerT -= dt) <= 0) { S.deerT = 40 + Math.random() * 40; spawnDeer(); }
+}
+
+// ================= 그리기 =================
+function spr(name, cx, cy, size) {
+  const s = SPR[name];
+  if (!s.img.complete) return;
+  const h = size * s.h / s.w;
+  ctx.drawImage(s.img, Math.round(cx - size / 2), Math.round(cy - h / 2), size, h);
+}
+function itemSpr(it) {
+  if (it.kind === 'raw') return MATS[it.type].spr;
+  if (it.kind === 'toy') return TOYS[it.type].spr;
+  return it.gold ? 'giftGold' : TOYS[it.type].gift;
+}
+function drawItem(it, x, y, size) {
+  spr(itemSpr(it), x, y, size);
+  if ((it.shiny || (it.kind === 'gift' && (it.gold || TOYS[it.type].hidden))) && Math.random() < (it.shiny ? .6 : .3)) {
+    ctx.fillStyle = '#fff3b0'; ctx.fillRect(x - size / 2 + Math.random() * size, y - size / 2 + Math.random() * size, 2, 2);
+  }
+  if (it.kind === 'gift' && it.wraps > 1) {
+    ctx.font = `bold ${Math.round(size * .45)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = K; ctx.strokeText(it.wraps, x + size * .42, y + size * .38);
+    ctx.fillStyle = '#ff8fb1'; ctx.fillText(it.wraps, x + size * .42, y + size * .38);
+  }
+}
+function bar(px, py, f, color) {
+  ctx.fillStyle = K; ctx.fillRect(px + 8, py + T - 11, T - 16, 6);
+  ctx.fillStyle = color; ctx.fillRect(px + 9, py + T - 10, (T - 18) * clamp(f, 0, 1), 4);
+}
+function outArrow(x, y, dir, color) {
+  const [cx, cy] = tc(x, y), r = dir % 2 ? T * .62 : T / 2;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(dir * Math.PI / 4);
+  ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(r + 1, 0); ctx.lineTo(r - 11, -9); ctx.lineTo(r - 11, 9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(r - 2, 0); ctx.lineTo(r - 9, -5); ctx.lineTo(r - 9, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function machineBox(px, py, base, top, bottom) {
+  ctx.fillStyle = K; ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
+  ctx.fillStyle = base; ctx.fillRect(px + 5, py + 5, T - 10, T - 10);
+  ctx.fillStyle = top; ctx.fillRect(px + 5, py + 5, T - 10, 5);
+  ctx.fillStyle = bottom; ctx.fillRect(px + 5, py + T - 10, T - 10, 5);
+}
+
+function drawBelt(b, x, y, now) {
+  const e = visualEntry(x, y, b), bw = 30;
+  const off = (now * beltSpeed() * T) % 16;
+  if (e === (b.dir + 4) % 8) {
+    const [cx, cy] = tc(x, y);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(b.dir * Math.PI / 4);
+    ctx.fillStyle = K; ctx.fillRect(-T / 2, -bw / 2 - 4, T, bw + 8);
+    ctx.fillStyle = '#3b4166'; ctx.fillRect(-T / 2, -bw / 2, T, bw);
+    ctx.fillStyle = '#9aa6c0'; ctx.fillRect(-T / 2, -bw / 2 - 3, T, 3); ctx.fillRect(-T / 2, bw / 2, T, 3);
+    ctx.beginPath(); ctx.rect(-T / 2, -bw / 2, T, bw); ctx.clip();
+    ctx.strokeStyle = '#7f8ac4'; ctx.lineWidth = 3;
+    for (let i = -1; i < 4; i++) {
+      const sx = -T / 2 + i * 16 + off;
+      ctx.beginPath(); ctx.moveTo(sx - 3, -7); ctx.lineTo(sx + 3, 0); ctx.lineTo(sx - 3, 7); ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const p = pathPoint(x, y, e, b.dir, 0);
+    const a1 = p.a0 + p.da, ccw = p.da < 0;
+    const ring = (r, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(p.kx, p.ky, r, p.a0, a1, ccw); ctx.stroke(); };
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x * T, y * T, T, T); ctx.clip();
+    ring(T / 2, bw + 8, K);
+    ring(T / 2, bw, '#3b4166');
+    ring(T / 2 - bw / 2 - 1.5, 3, '#9aa6c0');
+    ring(T / 2 + bw / 2 + 1.5, 3, '#9aa6c0');
+    ctx.setLineDash([4, 12]); ctx.lineDashOffset = -off;
+    ring(T / 2, 14, '#7f8ac4');
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+// 레일 위에 얇게 덮는 장치 (포장 / 페인트)
+function drawOver(b, x, y, now, kind) {
+  const p = pathPoint(x, y, visualEntry(x, y, b), b.dir, .5);
+  if (kind === 'elf') {
+    const ox = -Math.sin(p.a) * 20, oy = Math.cos(p.a) * 20;
+    spr('elf', p.x + ox, p.y + oy - Math.abs(Math.sin(now * 5)) * 3, 26);
+    return;
+  }
+  const half = 21, wrap = kind === 'wrap';
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+  ctx.fillStyle = wrap ? `rgba(255,77,141,${.18 + Math.sin(now * 6) * .08})` : `rgba(255,209,102,${.2 + Math.sin(now * 6) * .08})`;
+  ctx.fillRect(-8, -half, 16, half * 2);
+  ctx.fillStyle = K; ctx.fillRect(-4, -half - 2, 8, half * 2 + 4);
+  for (let i = 0; i < 7; i++) {
+    ctx.fillStyle = wrap ? (i % 2 ? '#ffffff' : '#e63946') : (i % 2 ? '#fff3b0' : '#e0a526');
+    ctx.fillRect(-2, -half + i * 6, 4, 6);
+  }
+  ctx.fillStyle = K; ctx.fillRect(-6, -half - 6, 12, 8); ctx.fillRect(-6, half - 2, 12, 8);
+  ctx.fillStyle = wrap ? '#9aa6c0' : '#ffd166'; ctx.fillRect(-4, -half - 4, 8, 4); ctx.fillRect(-4, half, 8, 4);
+  if (!wrap) { ctx.fillStyle = '#ffd166'; ctx.fillRect(-1, half + 4, 2, 3 + ((now * 4) % 4)); }
+  ctx.restore();
+}
+function drawBuilding(b, x, y, now) {
+  const px = x * T, py = y * T, [cx, cy] = tc(x, y);
+  switch (b.type) {
+    case 'conv': drawBelt(b, x, y, now); break;
+    case 'src':
+      spr('crate', cx, cy, T - 4);
+      spr(MATS[b.mat].spr, cx, cy - 2, 28);
+      bar(px, py, b.queue.length ? 1 : b.timer / srcTime(b.mat), '#ffd166');
+      outArrow(x, y, b.dir, '#ffd166');
+      break;
+    case 'toy': {
+      machineBox(px, py, '#2a5bd7', '#5b8cff', '#1d3f99');
+      const bob = b.inp && !b.out ? Math.abs(Math.sin(now * 14)) * 5 : 0;
+      spr('hammer', px + 15, py + 15 - bob, 18);
+      if (b.out) drawItem(b.out, cx + 3, cy + 2, 22);
+      else if (b.inp) drawItem(b.inp, cx + 3 + Math.sin(now * 30), cy + 2, 18);
+      bar(px, py, b.prog, '#4cc9f0');
+      outArrow(x, y, b.dir, '#ffffff');
+      break;
+    }
+    case 'comb': {
+      machineBox(px, py, '#7b2cbf', '#9d4edd', '#5a189a');
+      spr('comb', px + 14, py + 14, 16);
+      if (b.out) drawItem(b.out, cx + 3, cy + 2, 24);
+      else b.slots.forEach((t, i) => spr((TOYS[t] || MATS[t]).spr, cx - 6 + i * 13, cy + 4, 15));
+      bar(px, py, b.prog, '#ff4d8d');
+      outArrow(x, y, b.dir, '#ffffff');
+      break;
+    }
+    case 'sorter':
+      machineBox(px, py, '#1d5c63', '#2a9d8f', '#14403f');
+      outArrow(x, y, (b.dir + 2) % 8, '#ffd166');
+      outArrow(x, y, (b.dir + 6) % 8, '#ffd166');
+      outArrow(x, y, b.dir, '#4cc9f0');
+      ctx.globalAlpha = b.item ? .35 : 1;
+      spr(FILTER_INFO[b.filter].spr, cx, cy, 20);
+      ctx.globalAlpha = 1;
+      if (b.item) drawItem(b.item, cx, cy, 24);
+      break;
+    case 'sleigh':
+      ctx.fillStyle = K; ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
+      ctx.fillStyle = '#5a1020'; ctx.fillRect(px + 5, py + 5, T - 10, T - 10);
+      ctx.fillStyle = '#ffd166';
+      for (let i = 0; i < 4; i++) { ctx.fillRect(px + 5 + i * 10, py + 5, 5, 3); ctx.fillRect(px + 10 + i * 10, py + T - 8, 5, 3); }
+      spr('sleigh', cx, cy, T - 8);
+      break;
+    case 'house': spr('house', cx, cy - 2, T + 2); break;
+    case 'snowman': spr('snowman', cx, cy - 2, T + 2); break;
+    case 'lamp': spr('lamp', cx, cy - 2, T + 2); break;
+  }
+}
+
+function drawGround(now) {
+  const bd = bounds();
+  ctx.fillStyle = '#0b1028'; ctx.fillRect(-4000, -4000, WCOLS * T + 8000, WROWS * T + 8000);
+  for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) {
+    const px = x * T, py = y * T, h = hash(x, y);
+    if (canBuild(x, y)) {
+      ctx.fillStyle = (x + y) % 2 ? '#5a3d2b' : '#634430'; ctx.fillRect(px, py, T, T);
+      ctx.fillStyle = '#4a3122'; ctx.fillRect(px, py + T / 2 - 1, T, 2); ctx.fillRect(px + (h % 3) * 12 + 6, py, 2, T / 2); ctx.fillRect(px + ((h >> 3) % 3) * 12 + 12, py + T / 2, 2, T / 2);
+    } else if (isPond(x, y)) {
+      ctx.fillStyle = (x + y) % 2 ? '#a9def9' : '#9fd3ef'; ctx.fillRect(px, py, T, T);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(px + (h % 30) + 4, py + ((h >> 4) % 30) + 4, 10, 2);
+    } else {
+      ctx.fillStyle = (x + y) % 2 ? '#c9d6ea' : '#c1cfe5'; ctx.fillRect(px, py, T, T);
+      if (h % 4 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(px + (h % 40), py + ((h >> 5) % 40), 3, 3); }
+    }
+  }
+  // 호수 구멍
+  const [hx, hy] = tc(2, 9);
+  ctx.fillStyle = K; ctx.beginPath(); ctx.arc(hx, hy, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1d3557'; ctx.beginPath(); ctx.arc(hx, hy, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#457b9d'; ctx.fillRect(hx - 6 + Math.sin(now * 2) * 3, hy - 2, 8, 2);
+  ctx.font = 'bold 13px system-ui,"Malgun Gothic",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = K;
+  const label = S.fishCD > 0 ? Math.ceil(S.fishCD) + '초' : '얼음 낚시';
+  ctx.strokeText(label, hx, POND.y0 * T + 10); ctx.fillStyle = '#ffffff'; ctx.fillText(label, hx, POND.y0 * T + 10);
+  // 트리 · 그루터기
+  for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) {
+    if (!treeSpot(x, y) || getB(x, y)) continue;
+    if (treeAt(x, y)) spr('tree', x * T + T / 2, y * T + T / 2 - 4, T + 4);
+    else { ctx.fillStyle = K; ctx.fillRect(x * T + 16, y * T + 26, 16, 12); ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x * T + 18, y * T + 28, 12, 6); }
+  }
+  // 지팡이 사탕 울타리
+  const fx = bd.x0 * T, fy = bd.y0 * T, fw = (bd.x1 - bd.x0) * T, fh = (bd.y1 - bd.y0) * T;
+  ctx.lineWidth = 10; ctx.strokeStyle = K; ctx.strokeRect(fx - 4, fy - 4, fw + 8, fh + 8);
+  ctx.lineWidth = 6; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(fx - 4, fy - 4, fw + 8, fh + 8);
+  ctx.setLineDash([12, 12]); ctx.strokeStyle = '#e63946'; ctx.strokeRect(fx - 4, fy - 4, fw + 8, fh + 8); ctx.setLineDash([]);
+}
+
+function drawSnow() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = S.slow > 0 ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)';
+  for (const f of snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.r, f.r);
+}
+function draw(now) {
+  const ts = now / 1000;
+  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W / 2 - cam.x * cam.z), DPR * (H / 2 - cam.y * cam.z));
+  ctx.imageSmoothingEnabled = false;
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  drawGround(ts);
+  const g = S.grid;
+  const each = fn => { for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) { const b = g[y][x]; if (b) fn(b, x, y); } };
+  each((b, x, y) => { if (b.type === 'conv') drawBelt(b, x, y, ts); });
+  each((b, x, y) => { if (b.type !== 'conv') drawBuilding(b, x, y, ts); });
+  each((b, x, y) => {
+    if (b.type !== 'conv' || !b.item) return;
+    const it = b.item, p = pathPoint(x, y, it.entry, b.dir, it.t);
+    drawItem(it, p.x, p.y, 24);
+    if (it.wait > 1.5) { ctx.fillStyle = K; ctx.fillRect(p.x + 7, p.y - 22, 9, 14); ctx.fillStyle = '#ef476f'; ctx.fillRect(p.x + 9, p.y - 20, 5, 6); ctx.fillRect(p.x + 9, p.y - 12, 5, 2); }
+  });
+  each((b, x, y) => { if (b.type === 'conv' && b.over) drawOver(b, x, y, ts, b.over); });  // 가로등 불빛
+  ctx.globalCompositeOperation = 'lighter';
+  each((b, x, y) => {
+    if (b.type !== 'lamp') return;
+    const [cx, cy] = tc(x, y);
+    const gr = ctx.createRadialGradient(cx, cy - 14, 2, cx, cy - 14, T * 2.2);
+    gr.addColorStop(0, `rgba(255,209,102,${.35 + Math.sin(ts * 3 + x) * .05})`); gr.addColorStop(1, 'rgba(255,209,102,0)');
+    ctx.fillStyle = gr; ctx.fillRect(cx - T * 2.2, cy - 14 - T * 2.2, T * 4.4, T * 4.4);
+  });
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 미리보기
+  if (hover && S.running && !drag && inWorld(hover.x, hover.y)) {
+    const { x, y } = hover, b = getB(x, y), def = toolDef(tool);
+    let color = '#ffffffaa';
+    if (tool === 'del') color = '#ff4d6d';
+    else if (isPond(x, y) || treeAt(x, y)) color = '#90e0ef';
+    else if (def.zone === 'rail') {
+      const ok = b && b.type === 'conv' && !b.over;
+      if (ok) { ctx.globalAlpha = .6; drawOver(b, x, y, ts, tool); ctx.globalAlpha = 1; }
+      color = ok ? '#ffd166' : '#ff4d6d';
+    } else if (!b) {
+      const dir = tool === 'conv' ? placeDir - placeDir % 2 : placeDir;
+      ctx.globalAlpha = .5; drawBuilding(Object.assign(makeBuilding(tool, dir), { dir }), x, y, ts); ctx.globalAlpha = 1;
+      color = placeCheck(def, x, y) === null && S.money >= def.cost && !isLocked(def) ? '#ffd166' : '#ff4d6d';
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
+  }
+  // 효과
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
+  ctx.globalAlpha = 1;
+  ctx.font = 'bold 14px system-ui,"Malgun Gothic",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of floats) {
+    ctx.globalAlpha = Math.min(1, f.life * 1.5);
+    ctx.lineWidth = 4; ctx.strokeStyle = K; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // 화면 위: 눈, 루돌프
+  drawSnow();
+  if (deer) {
+    const bob = Math.sin(deer.t * 8) * 6;
+    ctx.save(); ctx.translate(deer.x, deer.y + bob);
+    if (deer.vx < 0) ctx.scale(-1, 1);
+    if (SPR.deer.img.complete) ctx.drawImage(SPR.deer.img, -32, -32, 64, 64);
+    ctx.fillStyle = '#ffd166';
+    for (let i = 1; i < 6; i++) ctx.fillRect(-30 - i * 12, 8 + Math.sin(deer.t * 10 + i) * 4, 4, 4);
+    ctx.restore();
+  }
+}
+
+// ================= 화면(UI) =================
+let tool = 'conv', tab = 0, placeDir = 0, hover = null, drag = null;
+const DIR_NAMES = ['오른쪽', '오른쪽 아래', '아래', '왼쪽 아래', '왼쪽', '왼쪽 위', '위', '오른쪽 위'];
+function renderTools() {
+  $('tabs').innerHTML = TABS.map((t, i) => `<button class="tab ${i === tab ? 'sel' : ''}" data-tab="${i}">${t.name}</button>`).join('');
+  document.querySelectorAll('#tabs .tab').forEach(el => el.onclick = () => setTab(+el.dataset.tab));
+  $('toolRow').innerHTML = TABS[tab].tools.map((id, i) => {
+    const t = toolDef(id);
+    return `<button class="tool ${id === tool ? 'sel' : ''} ${isLocked(t) ? 'locked' : ''}" data-id="${id}">
+      <span class="key">${i + 1}</span><img src="${SPR[t.spr].url}" alt="">${t.name}
+      <span class="cost">${t.cost ? '$' + t.cost : '반값'}</span></button>`;
+  }).join('') +
+    `<button class="tool" id="rotBtn"><span class="key">R</span><img src="${SPR.arrow.url}" style="transform:rotate(${placeDir * 45}deg)" alt="">방향<span class="cost">돌리기</span></button>`;
+  document.querySelectorAll('#toolRow .tool[data-id]').forEach(el => el.onclick = () => selectTool(el.dataset.id));
+  $('rotBtn').onclick = rotateDir;
+  const def = toolDef(tool);
+  let hint = def.hint;
+  if (ROTATABLE.has(def.id.startsWith('src_') ? 'src' : def.id)) hint += ` · 방향: ${DIR_NAMES[placeDir]}`;
+  if (TABS[tab].extra) hint = TABS[tab].extra + ' · ' + hint;
+  $('hint').textContent = hint;
+  requestAnimationFrame(layoutHud);
+}
+function setTab(i) { tab = i; if (!TABS[tab].tools.includes(tool)) tool = TABS[tab].tools[0]; renderTools(); }
+function selectTool(id) { const t = toolDef(id); if (!t || isLocked(t)) return; tool = id; renderTools(); }
+function rotateDir() { placeDir = (placeDir + (tool === 'conv' ? 2 - placeDir % 2 : 1)) % 8; renderTools(); }
+
+function buildUps() {
+  $('upList').innerHTML = UPS.map(u => `
+    <button class="up" id="up_${u.id}"><img src="${SPR[u.spr].url}" alt="">
+      <div class="uinfo"><b>${u.name}</b><span class="lv" id="uplv_${u.id}"></span><small>${u.desc}</small></div>
+      <span class="ucost" id="upc_${u.id}"></span></button>`).join('');
+  UPS.forEach(u => $('up_' + u.id).onclick = () => buyUp(u));
+}
+function refreshUI() {
+  $('money').textContent = fmt(S.money);
+  $('gifts').textContent = fmt(S.gifts);
+  $('rate').textContent = fmt(incomePerMin());
+  UPS.forEach(u => {
+    const lv = S.up[u.id], done = lv >= u.max, c = upCost(u);
+    $('uplv_' + u.id).textContent = u.max === 1 ? (done ? '완료' : '') : `Lv ${lv}${done ? ' (최대)' : ''}`;
+    $('upc_' + u.id).textContent = done ? '-' : '$' + fmt(c);
+    $('up_' + u.id).disabled = done || S.money < c;
+  });
+  const pill = (s, text) => `<span class="buff"><img src="${SPR[s].url}" alt="">${text}</span>`;
+  let h = '';
+  if (S.boostBelt > 0) h += pill('train', '레일 부스트 ' + Math.ceil(S.boostBelt) + '초');
+  if (S.boostMach > 0) h += pill('robot', '기계 파워 ' + Math.ceil(S.boostMach) + '초');
+  if (S.combo > 1) h += pill('bear', '콤보 x' + S.combo);
+  if (S.count.house) h += pill('house', '엘프 ' + S.count.house);
+  if (S.count.snowman) h += pill('snowman', '값 +' + Math.min(15, S.count.snowman) * 3 + '%');
+  if (S.count.lamp) h += pill('lamp', '속도 +' + Math.min(15, S.count.lamp) * 4 + '%');
+  $('buffs').innerHTML = h;
+}
+function buyUp(u) {
+  const c = upCost(u);
+  if (S.up[u.id] >= u.max || S.money < c) return;
+  S.money -= c; S.up[u.id]++;
+  sfx('buy');
+  if (u.id === 'metal') { banner('로봇 연구 완료! 금속 상자가 열렸어요'); renderTools(); }
+  else if (u.id === 'comb') { banner('합성 연구 완료! 합성 기계가 열렸어요'); renderTools(); }
+  else if (u.id === 'land') banner('공장이 넓어졌어요!');
+  else banner(u.name + ' Lv ' + S.up[u.id] + '!');
+  refreshUI(); save();
+}
+function buildHelp() {
+  const img = n => `<img src="${SPR[n].url}" alt="">`;
+  const row = (m, toy, gift) => `<div class="recipe">${img(m)} → ${img('hammer')} → ${img(toy)} → ${img('wrap')} → ${img(gift)} → ${img('paint')} → ${img('giftGold')} → ${img('sleigh')}</div>`;
+  $('helpRecipes').innerHTML = row('log', 'train', 'giftTrain') + row('yarn', 'bear', 'giftBear') + row('bolt', 'robot', 'giftRobot');
+  $('startArt').innerHTML = ['giftBear', 'tree', 'sleigh', 'tree', 'giftTrain'].map(img).join('');
+  $('icCoin').src = SPR.coin.url; $('icGift').src = SPR.giftBear.url;
+}
+function buildBook() {
+  const keys = Object.keys(TOYS), hid = keys.filter(k => TOYS[k].hidden);
+  $('bookCount').textContent = `히든 ${hid.filter(k => S.found[k]).length} / ${hid.length}`;
+  $('bookGrid').innerHTML = keys.map(k => {
+    const t = TOYS[k], known = !t.hidden || S.found[k];
+    return `<div class="card ${t.hidden ? 'secret' : ''}">
+      <img src="${SPR[known ? k : k + '_sil'].url}" alt="">
+      <b>${known ? t.name : '???'}</b>
+      <small>${known ? '$' + t.price + (t.hidden ? ' · ' + t.hidden : '') : '아직 못 찾았어요'}</small></div>`;
+  }).join('');
+}
+function toggle(id) { $(id).classList.toggle('hidden'); }
+function toggleMusic() { musicOn = !musicOn; if (musicGain) musicGain.gain.value = musicOn ? .5 : 0; $('musicBtn').classList.toggle('off', !musicOn); }
+function toggleSfx() { sfxOn = !sfxOn; if (sfxGain) sfxGain.gain.value = sfxOn ? 1 : 0; $('sfxBtn').classList.toggle('off', !sfxOn); }
+
+// 화면 고정: 눈밭이 화면 전체를 빈틈없이 덮게 (바깥 우주가 안 보이게)
+function layoutHud() {
+  const tb = $('toolbar').getBoundingClientRect();
+  $('hint').style.bottom = (H - tb.top + 8) + 'px';
+  fitWorld();
+}
+function fitWorld() {
+  cam.z = Math.max(W / (WCOLS * T), H / (WROWS * T));
+  cam.x = WCOLS * T / 2;
+  cam.y = WROWS * T / 2;
+}
+function resize() {
+  DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layoutHud();
+}
+function screenToWorld(sx, sy) { return { x: (sx - W / 2) / cam.z + cam.x, y: (sy - H / 2) / cam.z + cam.y }; }
+function tileAt(e) { const w = screenToWorld(e.clientX, e.clientY); return { x: Math.floor(w.x / T), y: Math.floor(w.y / T) }; }
+
+function startGame(fromSave) {
+  initAudio(); startMusic();
+  S = (fromSave && loadSave()) || newState();
+  S.running = true;
+  recount();
+  parts = []; floats = []; deer = null;
+  tool = 'conv'; tab = 0; placeDir = 0;
+  renderTools(); refreshUI(); buildBook();
+  $('startScreen').classList.add('hidden');
+  save();
+}
+
+// ================= 입력 =================
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  if (!S.running) return;
+  if (e.button === 0 && hitDeer(e.clientX, e.clientY)) { catchDeer(); return; }
+  const t = tileAt(e);
+  if (!inWorld(t.x, t.y)) return;
+  cv.setPointerCapture(e.pointerId);
+  if (e.button === 2 || tool === 'del') { drag = { mode:'del', last:t }; removeAt(t.x, t.y); return; }
+  if (e.button !== 0) return;
+  if (isPond(t.x, t.y)) { openFishing(); return; }
+  if (treeAt(t.x, t.y)) { chop(t.x, t.y); drag = { mode:'chop', last:t }; return; }
+  drag = { mode:'build', last:t, pendingRot:null };
+  const b = getB(t.x, t.y);
+  if (toolDef(tool).zone === 'rail') { placeOver(t.x, t.y, tool); return; }
+  if (b) {
+    if (tool === 'sorter' && b.type === 'sorter') {
+      b.filter = FILTERS[(FILTERS.indexOf(b.filter) + 1) % FILTERS.length];
+      const [cx, cy] = tc(t.x, t.y);
+      floatText(cx, cy - 16, FILTER_INFO[b.filter].name + '만 직진', '#4cc9f0'); sfx('place');
+      return;
+    }
+    drag.pendingRot = t;
+  } else place(t.x, t.y, placeDir);
+});
+cv.addEventListener('pointermove', e => {
+  hover = tileAt(e);
+  cv.style.cursor = hitDeer(e.clientX, e.clientY) ? 'pointer' : 'crosshair';
+  if (!drag) return;
+  const t = hover;
+  if (t.x === drag.last.x && t.y === drag.last.y) return;
+  drag.pendingRot = null;
+  let last = drag.last;
+  while (last.x !== t.x || last.y !== t.y) {
+    const step = last.x !== t.x ? { x: last.x + Math.sign(t.x - last.x), y: last.y } : { x: last.x, y: last.y + Math.sign(t.y - last.y) };
+    if (drag.mode === 'del') removeAt(step.x, step.y);
+    else if (drag.mode === 'chop') { if (treeAt(step.x, step.y)) chop(step.x, step.y); }
+    else if (toolDef(tool).zone === 'rail') { const b = getB(step.x, step.y); if (b && b.type === 'conv' && !b.over) placeOver(step.x, step.y, tool); }
+    else if (tool === 'conv') {
+      const dir = DIRS.findIndex(d => d[0] === step.x - last.x && d[1] === step.y - last.y);
+      const lb = getB(last.x, last.y);
+      if (lb && lb.type === 'conv') lb.dir = dir;
+      if (placeDir !== dir) { placeDir = dir; renderTools(); }
+      if (inWorld(step.x, step.y) && !getB(step.x, step.y)) place(step.x, step.y, dir);
+    }
+    last = step;
+  }
+  drag.last = last;
+});
+cv.addEventListener('pointerup', () => {
+  if (drag && drag.pendingRot) {
+    const b = getB(drag.pendingRot.x, drag.pendingRot.y);
+    if (b && b.type === 'conv') { b.dir = (b.dir + 2) % 8; sfx('place'); }
+    else if (b && ROTATABLE.has(b.type)) { b.dir = (b.dir + 1) % 8; sfx('place'); }
+  }
+  drag = null;
+});
+cv.addEventListener('pointerleave', () => { hover = null; });
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (!$('fishModal').classList.contains('hidden')) {
+    if (k === ' ' || k === 'enter') { e.preventDefault(); catchFish(); }
+    else if (k === 'escape') closeFishing();
+    return;
+  }
+  if (!S.running) return;
+  if (k === 'tab') { e.preventDefault(); setTab((tab + 1) % TABS.length); }
+  else if (k === 'r') rotateDir();
+  else if (k === 'h') toggle('helpModal');
+  else if (k === 'u') toggle('upPanel');
+  else if (k === 'j') toggle('bookModal');
+  else if (k === 'm') toggleSfx();
+  else if (k === 'b') toggleMusic();
+  else if (k === 'escape') ['helpModal', 'upPanel', 'bookModal'].forEach(id => $(id).classList.add('hidden'));
+  else if (k >= '1' && k <= '9') { const id = TABS[tab].tools[+k - 1]; if (id) selectTool(id); }
+});
+
+$('helpBtn').onclick = () => toggle('helpModal');
+$('helpClose').onclick = () => toggle('helpModal');
+$('bookBtn').onclick = () => toggle('bookModal');
+$('bookClose').onclick = () => toggle('bookModal');
+['helpModal', 'bookModal'].forEach(id => $(id).onclick = e => { if (e.target.id === id) toggle(id); });
+$('upBtn').onclick = () => toggle('upPanel');
+$('musicBtn').onclick = toggleMusic;
+$('sfxBtn').onclick = toggleSfx;
+$('fishBtn').onclick = catchFish;
+$('fishClose').onclick = closeFishing;
+$('resetBtn').onclick = () => $('confirmModal').classList.remove('hidden');
+$('confirmNo').onclick = () => $('confirmModal').classList.add('hidden');
+$('confirmYes').onclick = () => {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  $('confirmModal').classList.add('hidden');
+  startGame(false);
+  banner('새 공장을 시작해요!');
+};
+$('contBtn').onclick = () => startGame(true);
+$('newBtn').onclick = () => startGame(false);
+if (hasSave()) $('contBtn').classList.remove('hidden');
+window.addEventListener('resize', resize);
+window.addEventListener('beforeunload', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+// ================= 게임 루프 =================
+buildUps(); buildHelp(); buildBook(); renderTools(); refreshUI(); resize();
+let prev = performance.now(), uiTimer = 0, saveTimer = 5;
+function loop(now) {
+  const dt = Math.min(.05, (now - prev) / 1000);
+  prev = now;
+  update(dt, now);
+  draw(now);
+  if ((uiTimer -= dt) <= 0) { uiTimer = .2; refreshUI(); }
+  if ((saveTimer -= dt) <= 0) { saveTimer = 5; save(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
