@@ -70,11 +70,6 @@ img{image-rendering:pixelated}
 .card b{color:var(--gold)}
 .card small{color:var(--muted);text-align:center}
 .card.secret{border-color:#7b2cbf}
-#fishBar{position:relative;height:34px;background:#1d3557;border:3px solid var(--ink);border-radius:4px;margin:14px 0;overflow:hidden}
-#fishZone{position:absolute;top:0;bottom:0;background:#2fa860}
-#fishNeedle{position:absolute;top:-2px;bottom:-2px;width:6px;background:var(--gold);border:2px solid var(--ink);transform:translateX(-50%)}
-#fishMsg{min-height:28px;font-weight:900;font-size:18px;color:var(--gold);display:flex;align-items:center;justify-content:center;gap:8px}
-#fishMsg img{width:32px;height:32px}
 </style>
 </head>
 <body>
@@ -109,12 +104,12 @@ img{image-rendering:pixelated}
       <li>장난감 기계 하나에 여러 상자를 붙이면 <b>먼저 설치한 순서대로</b> 돌아가며 들어가요</li>
       <li>비밀 장난감은 <b>합성 기계</b>에서만 나와요. 장난감 2개나 서로 다른 재료 2개를 넣어 보세요!</li>
       <li><b>클릭</b> 설치 · <b>드래그</b> 레일 깔기 (꺾으면 곡선) · <b>설치된 것 클릭</b> 돌리기 · <b>R</b> 방향</li>
-      <li>기계·상자·분류기는 <b>대각선</b>으로도 돌릴 수 있어요 (레일은 대각선 안 돼요)</li>
+      <li>기계·상자는 <b>대각선</b>으로도 돌릴 수 있어요 (레일은 대각선 안 돼요)</li>
       <li><b>포장 기계</b>를 여러 번 지나가면 여러 겹 포장! 한 겹마다 +50% (최대 5겹)</li>
-      <li><b>엘프 일꾼</b>을 레일 위에 세우면 지나가는 장난감·선물이 가끔 <b>반짝이</b>가 돼요 (1.5배 값)</li>
       <li><b>합성 기계</b>는 업그레이드에서 <b>합성 연구</b>($600)를 해야 열려요</li>
       <li><b>우클릭</b> 철거 (반값) · <b>1~9</b> 도구 · <b>Tab</b> 도구 탭 바꾸기</li>
-      <li>공장 밖: <b>트리 클릭</b> 베기 · <b>호수 클릭</b> 얼음 낚시 · 엘프 집·눈사람·가로등 설치</li>
+      <li><b>엘프 집</b>을 공장 안에 지으면 엘프가 밖으로 나가 트리를 베고, 가장 가까운 <b>나무 상자</b>에 나무를 넣어 줘요</li>
+      <li><b>보너스 상자</b>에 선물을 넣으면 팔리고, 10개마다 펑! 하고 보너스 돈이 나와요</li>
       <li>날아가는 <b>루돌프</b>를 클릭하면 보너스!</li>
     </ul>
     <button class="btn" id="helpClose">닫기 (H)</button>
@@ -129,16 +124,6 @@ img{image-rendering:pixelated}
   </div>
 </div>
 
-<div class="overlay hidden" id="fishModal">
-  <div class="modal panel" style="max-width:440px">
-    <h3>얼음 낚시</h3>
-    <p style="margin:0">바늘이 <b style="color:#2fa860">초록 칸</b>에 왔을 때 클릭 (또는 스페이스)!</p>
-    <div id="fishBar"><div id="fishZone"></div><div id="fishNeedle"></div></div>
-    <div id="fishMsg"></div>
-    <button class="btn alt" id="fishBtn">낚기!</button>
-    <button class="btn gray" id="fishClose">닫기</button>
-  </div>
-</div>
 
 <div class="overlay" id="startScreen">
   <div class="modal panel">
@@ -387,6 +372,7 @@ const SPRITE_DATA = {
   giftBear:  { p:{k:K,X:'#e63946',x:'#a4161a',Y:'#ffd166',y:'#e0a526'}, r:GIFT_ROWS },
   giftRobot: { p:{k:K,X:'#3a86ff',x:'#2361c4',Y:'#f1f5ff',y:'#b9c6e0'}, r:GIFT_ROWS },
   giftStar:  { p:{k:K,X:'#7b2cbf',x:'#5a189a',Y:'#ffd166',y:'#e0a526'}, r:GIFT_ROWS },
+  bonusBox:  { p:{k:K,X:'#2fa860',x:'#1e7a44',Y:'#ffd166',y:'#e0a526'}, r:GIFT_ROWS },
   giftGold:  { p:{k:K,X:'#ffd166',x:'#e0a526',Y:'#e63946',y:'#a4161a'}, r:GIFT_ROWS },
   hammer: { p:{k:K,h:'#dfe6ef',H:'#8d99ae',s:'#a0522d'}, r:[
     "............",
@@ -727,7 +713,6 @@ const ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.floor(n).toLocaleString();
-const POND = { x0:1, y0:8, x1:4, y1:11 };
 
 const MATS = {
   wood:  { spr:'log',  toy:'train', name:'나무', time:2.4, count:1 },
@@ -751,8 +736,6 @@ const TOYS = {
 };
 for (const k in TOYS) if (TOYS[k].hidden) SPR[k + '_sil'] = makeSprite(SPRITE_DATA[k], true);
 const COMBO = { 'cloth+wood':'horse', 'metal+wood':'rocket', 'cloth+metal':'dog', 'train+train':'coaster', 'bear+bear':'bigbear', 'robot+robot':'mech', 'bear+train':'beartrain', 'robot+train':'santaexp', 'bear+robot':'robobear' };
-const FILTERS = ['gift', 'toy', 'raw'];
-const FILTER_INFO = { gift:{ name:'선물', spr:'giftBear' }, toy:{ name:'장난감', spr:'train' }, raw:{ name:'재료', spr:'log' } };
 
 const TOOLS = [
   { id:'conv',      name:'레일',      spr:'belt',    cost:4,   zone:'in',   hint:'클릭·드래그로 레일을 깔아요. 꺾으면 곡선 레일이 돼요 (대각선은 안 돼요)' },
@@ -764,19 +747,15 @@ const TOOLS = [
   { id:'sleigh',    name:'썰매',      spr:'sleigh',  cost:120, zone:'in',   hint:'선물을 받아서 팔아요' },
   { id:'wrap',      name:'포장 기계',  spr:'wrap',    cost:50,  zone:'rail', hint:'레일 위에 설치! 지나가는 장난감을 선물로 포장해요' },
   { id:'paint',     name:'페인트 기계', spr:'paint',   cost:120, zone:'rail', hint:'레일 위에 설치! 지나가는 선물을 금색으로 칠해요 (2배 값)' },
-  { id:'sorter',    name:'분류기',    spr:'sorter',  cost:40,  zone:'in',   hint:'고른 종류는 직진, 나머지는 옆으로. 분류기로 다시 클릭하면 종류가 바뀌어요' },
-  { id:'elf',       name:'엘프 일꾼',  spr:'elf',     cost:90,  zone:'rail', hint:'레일 위에 세워요! 지나가는 장난감·선물을 35% 확률로 반짝이로 만들어요 (1.5배 값)' },
-  { id:'house',     name:'엘프 집',   spr:'house',   cost:200, zone:'out',  hint:'공장 밖에 지어요. 엘프가 10초마다 $5를 벌어 와요' },
-  { id:'snowman',   name:'눈사람',    spr:'snowman', cost:80,  zone:'out',  hint:'공장 밖에 세워요. 하나마다 선물 값 +3%' },
-  { id:'lamp',      name:'가로등',    spr:'lamp',    cost:60,  zone:'out',  hint:'공장 밖에 세워요. 하나마다 기계 속도 +4%' },
+  { id:'bonus',     name:'보너스 상자', spr:'bonusBox', cost:150, zone:'in',  hint:'선물을 받아서 팔아요. 10개 들어갈 때마다 펑! 받은 값의 절반을 보너스로 줘요' },
+  { id:'house',     name:'엘프 집',   spr:'house',   cost:200, zone:'in',   hint:'공장 안에 지어요. 엘프가 밖에서 트리를 베어 가장 가까운 나무 상자에 넣어 줘요' },
   { id:'del',       name:'철거',      spr:'del',     cost:0,   zone:'any',  hint:'클릭한 걸 철거해요 (반값 돌려받기)' },
 ];
 const TABS = [
-  { name:'공장',     tools:['conv','src_wood','src_cloth','src_metal','toy','comb','sleigh','del'] },
-  { name:'레일 장치', tools:['wrap','paint','elf','sorter','del'] },
-  { name:'공장 밖',   tools:['house','snowman','lamp','del'], extra:'트리를 클릭하면 베고, 호수를 클릭하면 낚시해요' },
+  { name:'공장',     tools:['conv','src_wood','src_cloth','src_metal','toy','comb','sleigh','house','del'] },
+  { name:'레일 장치', tools:['wrap','paint','bonus','del'] },
 ];
-const ROTATABLE = new Set(['src', 'toy', 'comb', 'sorter']);
+const ROTATABLE = new Set(['src', 'toy', 'comb']);
 const UPS = [
   { id:'belt',  name:'레일 속도',   spr:'belt',   base:80,  mul:1.6,  max:10, desc:'레일이 더 빨리 움직여요' },
   { id:'src',   name:'재료 생산',   spr:'crate',  base:100, mul:1.6,  max:10, desc:'재료 상자가 더 빨리 내보내요' },
@@ -789,8 +768,8 @@ const UPS = [
 const upCost = u => Math.round(u.base * Math.pow(u.mul, S.up[u.id] || 0));
 const beltSpeed = () => (1.4 + .3 * S.up.belt) * (S.slow > 0 ? .5 : 1) * (S.boostBelt > 0 ? 1.5 : 1);
 const srcTime = mat => MATS[mat].time * Math.pow(.85, S.up.src);
-const machTime = base => base * Math.pow(.85, S.up.mach) / (1 + .04 * Math.min(15, S.count.lamp)) / (S.boostMach > 0 ? 1.6 : 1);
-const priceMul = () => (1 + .25 * S.up.price) * (1 + .03 * Math.min(15, S.count.snowman));
+const machTime = base => base * Math.pow(.85, S.up.mach) / (S.boostMach > 0 ? 1.6 : 1);
+const priceMul = () => (1 + .25 * S.up.price);
 
 // ================= 소리 =================
 let AC = null, sfxGain, musicGain, noiseBuf, sfxOn = true, musicOn = true;
@@ -916,9 +895,9 @@ function newState() {
     grid: emptyGrid(),
     money: 500, gifts: 0, nid: 1, found: {},
     up: { belt:0, src:0, mach:0, price:0, land:0, metal:0, comb:0 },
-    count: { lamp:0, snowman:0, house:0 },
+    count: { house:0 },
     running: false, slow: 0, clock: 0, earn: [], eventT: 50, deerT: 40,
-    boostBelt: 0, boostMach: 0, combo: 0, comboLast: -9, chopped: {}, fishCD: 0,
+    boostBelt: 0, boostMach: 0, combo: 0, comboLast: -9, chopped: {},
   };
   s.grid[10][24] = { type:'sleigh', fixed:true, cost:0, id:1 };
   return s;
@@ -930,12 +909,12 @@ function makeBuilding(id, dir) {
   if (id.startsWith('src_')) return { type:'src', mat:id.slice(4), dir, queue:[], timer:0 };
   if (id === 'toy') return { type:'toy', dir, inp:null, out:null, prog:0 };
   if (id === 'comb') return { type:'comb', dir, slots:[], out:null, prog:0 };
-  if (id === 'sorter') return { type:'sorter', dir, item:null, filter:'gift' };
-  if (id === 'house') return { type:'house', timer: Math.random() * 10 };
+  if (id === 'bonus') return { type:'bonus', n:0, sum:0 };
+  if (id === 'house') return { type:'house' };
   return { type:id };
 }
 function recount() {
-  S.count = { lamp:0, snowman:0, house:0 };
+  S.count = { house:0 };
   S.grid.forEach(r => r.forEach(b => { if (b && b.type in S.count) S.count[b.type]++; }));
 }
 function save() {
@@ -953,11 +932,11 @@ function loadSave() {
     s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {};
     Object.assign(s.up, d.up);
     s.grid = d.g.map(r => r.map(b => {
-      if (!b || b.type === 'bridge') return null;
+      if (!b || ['bridge', 'sorter', 'snowman', 'lamp'].includes(b.type)) return null;
       const toolId = b.type === 'src' ? 'src_' + b.mat : b.type;
       const nb = makeBuilding(toolId, b.dir || 0);
       nb.dir = b.dir; nb.cost = b.cost; nb.id = b.id; nb.fixed = b.fixed;
-      if (b.over) nb.over = b.over;
+      if (b.over && b.over !== 'elf') nb.over = b.over;
       if (b.filter) nb.filter = b.filter;
       return nb;
     }));
@@ -995,12 +974,11 @@ function discover(type) {
 const inWorld = (x, y) => x >= 0 && y >= 0 && x < WCOLS && y < WROWS;
 function getB(x, y) { return inWorld(x, y) ? S.grid[y][x] : null; }
 function canBuild(x, y) { const b = bounds(); return x >= b.x0 && y >= b.y0 && x < b.x1 && y < b.y1; }
-const isPond = (x, y) => x >= POND.x0 && x < POND.x1 && y >= POND.y0 && y < POND.y1;
 const isOutside = (x, y) => inWorld(x, y) && !canBuild(x, y);
 const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0);
 function treeSpot(x, y) {
   const b = bounds();
-  if (!inWorld(x, y) || isPond(x, y)) return false;
+  if (!inWorld(x, y)) return false;
   if (x >= b.x0 - 1 && y >= b.y0 - 1 && x < b.x1 + 1 && y < b.y1 + 1) return false;
   return hash(x, y) % 5 === 0;
 }
@@ -1013,7 +991,7 @@ function placeCheck(def, x, y) {
   if (!inWorld(x, y) || getB(x, y)) return '';
   if (def.zone === 'in' && !canBuild(x, y)) return '공장 안에 지어요';
   if (def.zone === 'out') {
-    if (!isOutside(x, y) || isPond(x, y)) return '공장 밖에 지어요';
+    if (!isOutside(x, y)) return '공장 밖에 지어요';
     if (treeAt(x, y)) return '트리를 먼저 베어요';
   }
   return null;
@@ -1052,10 +1030,7 @@ function removeAt(x, y) {
 }
 function chop(x, y) {
   S.chopped[x + ',' + y] = S.clock + 45;
-  const m = 6 + Math.floor(Math.random() * 10);
-  addMoney(m);
   const [cx, cy] = tc(x, y);
-  floatText(cx, cy - 16, '+$' + m, '#ffd166');
   burst(cx, cy, '#40916c', 14); burst(cx, cy, '#ffffff', 8);
   sfx('chop');
 }
@@ -1115,10 +1090,17 @@ function push(x, y, dir, it, from) {
       it.t = 0; it.entry = entry; it.wait = 0;
       b.item = it;
       return true;
-    case 'sorter':
-      if (b.item) return false;
-      b.item = it;
+    case 'bonus': {
+      if (it.kind !== 'gift') { warn(it, nx, ny, '선물만 넣어요!'); return false; }
+      b.sum += sell(it, nx, ny); b.n++;
+      if (b.n >= 10) {
+        const bonus = Math.round(b.sum * .5), [cx, cy] = tc(nx, ny);
+        addMoney(bonus); b.n = 0; b.sum = 0;
+        floatText(cx, cy - 34, '보너스 +$' + fmt(bonus), '#06d6a0');
+        burst(cx, cy, '#ffd166', 30); burst(cx, cy, '#2fa860', 20); shake = 6; sfx('buy');
+      }
       return true;
+    }
     case 'toy':
       if (it.kind !== 'raw') { warn(it, nx, ny, '재료만 넣어요!'); return false; }
       if (!rrAccept(b, from, !b.inp)) return false;
@@ -1159,6 +1141,7 @@ function sell(it, x, y) {
     burst(cx, cy, '#ffd166', toy.hidden ? 30 : 10);
     if (toy.hidden) burst(cx, cy, '#c77dff', 20);
     sfx('sell');
+    return p;
   } else if (it.kind === 'toy') {
     addMoney(2); floatText(cx, cy - 16, '+$2 포장 안 됨', '#b9a9d6'); sfx('sell');
   } else {
@@ -1183,33 +1166,74 @@ function catchDeer() {
 }
 function incomePerMin() { return S.earn.reduce((s, e) => s + e.a, 0); }
 
-// ----- 얼음 낚시 -----
-let fish = null;
-function openFishing() {
-  if (S.fishCD > 0) { const [cx, cy] = tc(2, 9); floatText(cx, cy, Math.ceil(S.fishCD) + '초 뒤에 다시 낚아요', '#90e0ef'); return; }
-  fish = { pos: 0, v: 1.3, zs: .15 + Math.random() * .6, zw: .16, active: true };
-  $('fishZone').style.left = fish.zs * 100 + '%'; $('fishZone').style.width = fish.zw * 100 + '%';
-  $('fishMsg').innerHTML = '';
-  $('fishBtn').disabled = false;
-  $('fishModal').classList.remove('hidden');
+// ----- 나무 캐는 엘프 -----
+const ELF_SPEED = 110;
+function nearestWoodCrate(px, py) {
+  let best = null, bd = 1e9;
+  S.grid.forEach((r, y) => r.forEach((b, x) => {
+    if (!b || b.type !== 'src' || b.mat !== 'wood') return;
+    const [cx, cy] = tc(x, y), d = Math.hypot(cx - px, cy - py);
+    if (d < bd) { bd = d; best = { b, x, y }; }
+  }));
+  return best;
 }
-function closeFishing() { fish = null; $('fishModal').classList.add('hidden'); }
-function catchFish() {
-  if (!fish || !fish.active) return;
-  fish.active = false; S.fishCD = 12; $('fishBtn').disabled = true;
-  const hit = fish.pos >= fish.zs && fish.pos <= fish.zs + fish.zw;
-  const msg = (spr, text) => `<img src="${SPR[spr].url}" alt="">${text}`;
-  if (!hit) { $('fishMsg').innerHTML = '놓쳤다!'; sfx('error'); }
-  else {
-    const r = Math.random();
-    let m, html;
-    if (r < .05) { m = 500; html = msg('goldfish', '황금 물고기! +$500'); sfx('discover'); }
-    else if (r < .3) { m = 100 + Math.floor(Math.random() * 150); html = msg('chest', '보물 상자! +$' + m); sfx('buy'); }
-    else { m = 20 + Math.floor(Math.random() * 30); html = msg('fish', '물고기! +$' + m); sfx('splash'); }
-    addMoney(m); $('fishMsg').innerHTML = html;
-    const [cx, cy] = tc(2, 9); burst(cx, cy, '#90e0ef', 20);
+function moveTo(e, tx, ty, dt) {
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy), st = ELF_SPEED * dt;
+  if (d <= st) { e.x = tx; e.y = ty; return true; }
+  e.x += dx / d * st; e.y += dy / d * st; e.face = dx < 0 ? -1 : 1;
+  return false;
+}
+// 엘프: 가까운 트리로 가서 베고 → 가장 가까운 나무 상자에 나무 2개 넣기
+function updateElf(home, hx, hy, dt, taken) {
+  if (!home.elf) { const [cx, cy] = tc(hx, hy); home.elf = { x: cx, y: cy + 10, state: 'idle', timer: 1, face: 1 }; }
+  const e = home.elf;
+  if (e.state === 'idle') {
+    if ((e.timer -= dt) > 0) return;
+    let best = null, bd = 1e9;
+    for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) {
+      if (!treeAt(x, y) || taken.has(x + ',' + y)) continue;
+      const [cx, cy] = tc(x, y), d = Math.hypot(cx - e.x, cy - e.y);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+    if (!best) { e.timer = 2; return; }
+    e.tree = best; e.state = 'go';
   }
-  setTimeout(() => { if (fish && !fish.active) closeFishing(); }, 1400);
+  if (e.tree) taken.add(e.tree.x + ',' + e.tree.y);
+  if (e.state === 'go') {
+    if (!treeAt(e.tree.x, e.tree.y)) { e.state = 'idle'; e.tree = null; e.timer = .3; return; }
+    const [cx, cy] = tc(e.tree.x, e.tree.y);
+    if (moveTo(e, cx - 14 * e.face, cy + 10, dt)) { e.state = 'chop'; e.timer = 2; }
+  } else if (e.state === 'chop') {
+    if (Math.random() < dt * 8) parts.push({ x: e.x + 14 * e.face, y: e.y - 10, vx: (Math.random() - .5) * 80, vy: -60, life: .4, max: .4, color: '#8a5a2b', size: 3 });
+    if ((e.timer -= dt) <= 0) {
+      if (treeAt(e.tree.x, e.tree.y)) { chop(e.tree.x, e.tree.y); e.carry = true; }
+      e.tree = null; e.state = e.carry ? 'back' : 'idle'; e.timer = .3;
+    }
+  } else if (e.state === 'back') {
+    const c = nearestWoodCrate(e.x, e.y);
+    const [tx, ty] = c ? tc(c.x, c.y) : tc(hx, hy);
+    if (moveTo(e, tx, ty + 10, dt)) {
+      if (c && c.b.queue.length < 8) {
+        c.b.queue.push({ kind:'raw', type:'wood' }, { kind:'raw', type:'wood' });
+        floatText(tx, ty - 20, '나무 +2', '#e8c08a');
+      } else { addMoney(4); floatText(tx, ty - 20, '+$4', '#ffd166'); }
+      sfx('coin');
+      e.carry = false; e.state = 'idle'; e.timer = .5;
+    }
+  }
+}
+function drawElves(ts) {
+  S.grid.forEach(r => r.forEach(b => {
+    const e = b && b.type === 'house' && b.elf;
+    if (!e) return;
+    const walk = e.state === 'go' || e.state === 'back';
+    const bob = walk ? Math.abs(Math.sin(ts * 12)) * 3 : e.state === 'chop' ? Math.abs(Math.sin(ts * 16)) * 2 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(e.x - 8, e.y + 10, 16, 4);
+    ctx.save(); ctx.translate(e.x, e.y - bob); if (e.face < 0) ctx.scale(-1, 1);
+    spr('elf', 0, 0, 24);
+    ctx.restore();
+    if (e.carry) spr('log', e.x, e.y - bob - 18, 18);
+  }));
 }
 
 // ================= 업데이트 =================
@@ -1231,20 +1255,14 @@ function update(dt, now) {
   floats = floats.filter(f => f.life > 0);
   if (shake > 0) shake = Math.max(0, shake - dt * 30);
   if (bannerTimer > 0 && (bannerTimer -= dt) <= 0) $('banner').classList.remove('show');
-  if (fish && fish.active) {
-    fish.pos += fish.v * dt;
-    if (fish.pos > 1) { fish.pos = 1; fish.v = -fish.v; }
-    if (fish.pos < 0) { fish.pos = 0; fish.v = -fish.v; }
-    $('fishNeedle').style.left = fish.pos * 100 + '%';
-  }
   if (!S.running) return;
 
   FRAME++;
   S.clock += dt;
   S.earn = S.earn.filter(e => S.clock - e.t < 60);
-  for (const k of ['slow', 'boostBelt', 'boostMach', 'fishCD']) if (S[k] > 0) S[k] = Math.max(0, S[k] - dt);
+  for (const k of ['slow', 'boostBelt', 'boostMach']) if (S[k] > 0) S[k] = Math.max(0, S[k] - dt);
   if (S.clock - S.comboLast > 3) S.combo = 0;
-  const spd = beltSpeed();
+  const spd = beltSpeed(), taken = new Set();
 
   for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) {
     const b = S.grid[y][x];
@@ -1263,9 +1281,6 @@ function update(dt, now) {
             burst(p.x, p.y, '#ff4d8d', 10); sfx('wrap');
           }
           else if (b.over === 'paint' && it.kind === 'gift' && !it.gold) { it.gold = true; burst(p.x, p.y, '#ffd166', 12); sfx('paint'); }
-          else if (b.over === 'elf' && it.kind !== 'raw' && !it.shiny && Math.random() < .35) {
-            it.shiny = true; burst(p.x, p.y, '#fff3b0', 12); floatText(p.x, p.y - 16, '반짝!', '#fff3b0'); sfx('paint');
-          }
         }
         if (it.t >= 1) { if (push(x, y, b.dir, it, b)) b.item = null; else it.wait += dt; }
         break;
@@ -1302,18 +1317,8 @@ function update(dt, now) {
         }
         if (b.out && push(x, y, b.dir, b.out, b)) b.out = null;
         break;
-      case 'sorter':
-        if (b.item) {
-          const order = b.item.kind === b.filter ? [b.dir] : [(b.dir + 2) % 8, (b.dir + 6) % 8];
-          for (const d of order) if (push(x, y, d, b.item, b)) { b.item = null; break; }
-        }
-        break;
       case 'house':
-        if ((b.timer += dt) >= 10) {
-          b.timer = 0; addMoney(5);
-          const [cx, cy] = tc(x, y);
-          floatText(cx, cy - 20, '+$5', '#ffd166'); sfx('coin');
-        }
+        updateElf(b, x, y, dt, taken);
         if (Math.random() < dt * 2) { const [cx, cy] = tc(x, y); parts.push({ x: cx + 8, y: cy - 22, vx: 6, vy: -20, life: 1.2, max: 1.2, color: '#dfe6ef', size: 4 }); }
         break;
     }
@@ -1402,11 +1407,6 @@ function drawBelt(b, x, y, now) {
 // 레일 위에 얇게 덮는 장치 (포장 / 페인트)
 function drawOver(b, x, y, now, kind) {
   const p = pathPoint(x, y, visualEntry(x, y, b), b.dir, .5);
-  if (kind === 'elf') {
-    const ox = -Math.sin(p.a) * 20, oy = Math.cos(p.a) * 20;
-    spr('elf', p.x + ox, p.y + oy - Math.abs(Math.sin(now * 5)) * 3, 26);
-    return;
-  }
   const half = 21, wrap = kind === 'wrap';
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
   ctx.fillStyle = wrap ? `rgba(255,77,141,${.18 + Math.sin(now * 6) * .08})` : `rgba(255,209,102,${.2 + Math.sin(now * 6) * .08})`;
@@ -1450,16 +1450,12 @@ function drawBuilding(b, x, y, now) {
       outArrow(x, y, b.dir, '#ffffff');
       break;
     }
-    case 'sorter':
-      machineBox(px, py, '#1d5c63', '#2a9d8f', '#14403f');
-      outArrow(x, y, (b.dir + 2) % 8, '#ffd166');
-      outArrow(x, y, (b.dir + 6) % 8, '#ffd166');
-      outArrow(x, y, b.dir, '#4cc9f0');
-      ctx.globalAlpha = b.item ? .35 : 1;
-      spr(FILTER_INFO[b.filter].spr, cx, cy, 20);
-      ctx.globalAlpha = 1;
-      if (b.item) drawItem(b.item, cx, cy, 24);
+    case 'bonus': {
+      const wob = b.n >= 7 ? Math.sin(now * 30) * (b.n - 6) : 0;
+      spr('bonusBox', cx + wob, cy - 2, T - 8);
+      bar(px, py, b.n / 10, '#2fa860');
       break;
+    }
     case 'sleigh':
       ctx.fillStyle = K; ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
       ctx.fillStyle = '#5a1020'; ctx.fillRect(px + 5, py + 5, T - 10, T - 10);
@@ -1468,8 +1464,6 @@ function drawBuilding(b, x, y, now) {
       spr('sleigh', cx, cy, T - 8);
       break;
     case 'house': spr('house', cx, cy - 2, T + 2); break;
-    case 'snowman': spr('snowman', cx, cy - 2, T + 2); break;
-    case 'lamp': spr('lamp', cx, cy - 2, T + 2); break;
   }
 }
 
@@ -1481,23 +1475,11 @@ function drawGround(now) {
     if (canBuild(x, y)) {
       ctx.fillStyle = (x + y) % 2 ? '#5a3d2b' : '#634430'; ctx.fillRect(px, py, T, T);
       ctx.fillStyle = '#4a3122'; ctx.fillRect(px, py + T / 2 - 1, T, 2); ctx.fillRect(px + (h % 3) * 12 + 6, py, 2, T / 2); ctx.fillRect(px + ((h >> 3) % 3) * 12 + 12, py + T / 2, 2, T / 2);
-    } else if (isPond(x, y)) {
-      ctx.fillStyle = (x + y) % 2 ? '#a9def9' : '#9fd3ef'; ctx.fillRect(px, py, T, T);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(px + (h % 30) + 4, py + ((h >> 4) % 30) + 4, 10, 2);
     } else {
       ctx.fillStyle = (x + y) % 2 ? '#c9d6ea' : '#c1cfe5'; ctx.fillRect(px, py, T, T);
       if (h % 4 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(px + (h % 40), py + ((h >> 5) % 40), 3, 3); }
     }
   }
-  // 호수 구멍
-  const [hx, hy] = tc(2, 9);
-  ctx.fillStyle = K; ctx.beginPath(); ctx.arc(hx, hy, 17, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#1d3557'; ctx.beginPath(); ctx.arc(hx, hy, 14, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#457b9d'; ctx.fillRect(hx - 6 + Math.sin(now * 2) * 3, hy - 2, 8, 2);
-  ctx.font = 'bold 13px system-ui,"Malgun Gothic",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 4; ctx.strokeStyle = K;
-  const label = S.fishCD > 0 ? Math.ceil(S.fishCD) + '초' : '얼음 낚시';
-  ctx.strokeText(label, hx, POND.y0 * T + 10); ctx.fillStyle = '#ffffff'; ctx.fillText(label, hx, POND.y0 * T + 10);
   // 트리 · 그루터기
   for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) {
     if (!treeSpot(x, y) || getB(x, y)) continue;
@@ -1533,23 +1515,15 @@ function draw(now) {
     drawItem(it, p.x, p.y, 24);
     if (it.wait > 1.5) { ctx.fillStyle = K; ctx.fillRect(p.x + 7, p.y - 22, 9, 14); ctx.fillStyle = '#ef476f'; ctx.fillRect(p.x + 9, p.y - 20, 5, 6); ctx.fillRect(p.x + 9, p.y - 12, 5, 2); }
   });
-  each((b, x, y) => { if (b.type === 'conv' && b.over) drawOver(b, x, y, ts, b.over); });  // 가로등 불빛
-  ctx.globalCompositeOperation = 'lighter';
-  each((b, x, y) => {
-    if (b.type !== 'lamp') return;
-    const [cx, cy] = tc(x, y);
-    const gr = ctx.createRadialGradient(cx, cy - 14, 2, cx, cy - 14, T * 2.2);
-    gr.addColorStop(0, `rgba(255,209,102,${.35 + Math.sin(ts * 3 + x) * .05})`); gr.addColorStop(1, 'rgba(255,209,102,0)');
-    ctx.fillStyle = gr; ctx.fillRect(cx - T * 2.2, cy - 14 - T * 2.2, T * 4.4, T * 4.4);
-  });
-  ctx.globalCompositeOperation = 'source-over';
+  each((b, x, y) => { if (b.type === 'conv' && b.over) drawOver(b, x, y, ts, b.over); });
+  drawElves(ts);
 
   // 미리보기
   if (hover && S.running && !drag && inWorld(hover.x, hover.y)) {
     const { x, y } = hover, b = getB(x, y), def = toolDef(tool);
     let color = '#ffffffaa';
     if (tool === 'del') color = '#ff4d6d';
-    else if (isPond(x, y) || treeAt(x, y)) color = '#90e0ef';
+    else if (treeAt(x, y)) color = '#ff4d6d';
     else if (def.zone === 'rail') {
       const ok = b && b.type === 'conv' && !b.over;
       if (ok) { ctx.globalAlpha = .6; drawOver(b, x, y, ts, tool); ctx.globalAlpha = 1; }
@@ -1634,8 +1608,6 @@ function refreshUI() {
   if (S.boostMach > 0) h += pill('robot', '기계 파워 ' + Math.ceil(S.boostMach) + '초');
   if (S.combo > 1) h += pill('bear', '콤보 x' + S.combo);
   if (S.count.house) h += pill('house', '엘프 ' + S.count.house);
-  if (S.count.snowman) h += pill('snowman', '값 +' + Math.min(15, S.count.snowman) * 3 + '%');
-  if (S.count.lamp) h += pill('lamp', '속도 +' + Math.min(15, S.count.lamp) * 4 + '%');
   $('buffs').innerHTML = h;
 }
 function buyUp(u) {
@@ -1713,18 +1685,10 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
   if (e.button === 2 || tool === 'del') { drag = { mode:'del', last:t }; removeAt(t.x, t.y); return; }
   if (e.button !== 0) return;
-  if (isPond(t.x, t.y)) { openFishing(); return; }
-  if (treeAt(t.x, t.y)) { chop(t.x, t.y); drag = { mode:'chop', last:t }; return; }
   drag = { mode:'build', last:t, pendingRot:null };
   const b = getB(t.x, t.y);
   if (toolDef(tool).zone === 'rail') { placeOver(t.x, t.y, tool); return; }
   if (b) {
-    if (tool === 'sorter' && b.type === 'sorter') {
-      b.filter = FILTERS[(FILTERS.indexOf(b.filter) + 1) % FILTERS.length];
-      const [cx, cy] = tc(t.x, t.y);
-      floatText(cx, cy - 16, FILTER_INFO[b.filter].name + '만 직진', '#4cc9f0'); sfx('place');
-      return;
-    }
     drag.pendingRot = t;
   } else place(t.x, t.y, placeDir);
 });
@@ -1739,7 +1703,6 @@ cv.addEventListener('pointermove', e => {
   while (last.x !== t.x || last.y !== t.y) {
     const step = last.x !== t.x ? { x: last.x + Math.sign(t.x - last.x), y: last.y } : { x: last.x, y: last.y + Math.sign(t.y - last.y) };
     if (drag.mode === 'del') removeAt(step.x, step.y);
-    else if (drag.mode === 'chop') { if (treeAt(step.x, step.y)) chop(step.x, step.y); }
     else if (toolDef(tool).zone === 'rail') { const b = getB(step.x, step.y); if (b && b.type === 'conv' && !b.over) placeOver(step.x, step.y, tool); }
     else if (tool === 'conv') {
       const dir = DIRS.findIndex(d => d[0] === step.x - last.x && d[1] === step.y - last.y);
@@ -1764,11 +1727,6 @@ cv.addEventListener('pointerleave', () => { hover = null; });
 
 document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (!$('fishModal').classList.contains('hidden')) {
-    if (k === ' ' || k === 'enter') { e.preventDefault(); catchFish(); }
-    else if (k === 'escape') closeFishing();
-    return;
-  }
   if (!S.running) return;
   if (k === 'tab') { e.preventDefault(); setTab((tab + 1) % TABS.length); }
   else if (k === 'r') rotateDir();
@@ -1789,8 +1747,6 @@ $('bookClose').onclick = () => toggle('bookModal');
 $('upBtn').onclick = () => toggle('upPanel');
 $('musicBtn').onclick = toggleMusic;
 $('sfxBtn').onclick = toggleSfx;
-$('fishBtn').onclick = catchFish;
-$('fishClose').onclick = closeFishing;
 $('resetBtn').onclick = () => $('confirmModal').classList.remove('hidden');
 $('confirmNo').onclick = () => $('confirmModal').classList.add('hidden');
 $('confirmYes').onclick = () => {
