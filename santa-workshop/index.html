@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>산타 공장 폭주</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 :root{--ink:#1b1424;--panel:#241a3a;--panel2:#2f2350;--gold:#ffd166;--red:#e63946;--green:#2fa860;--text:#fff6e6;--muted:#b9a9d6}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#0b1028;color:var(--text);font-family:system-ui,"Malgun Gothic",sans-serif;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1028;color:var(--text);font-family:"Tiny5","Galmuri11","Malgun Gothic",sans-serif;user-select:none;-webkit-font-smoothing:none}
 img{image-rendering:pixelated}
 #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
 .panel{background:var(--panel);border:3px solid var(--ink);box-shadow:0 0 0 3px #5b4691,0 6px 0 3px #0008;border-radius:4px}
@@ -1349,7 +1351,7 @@ function drawItem(it, x, y, size) {
     ctx.fillStyle = '#fff3b0'; ctx.fillRect(x - size / 2 + Math.random() * size, y - size / 2 + Math.random() * size, 2, 2);
   }
   if (it.kind === 'gift' && it.wraps > 1) {
-    ctx.font = `bold ${Math.round(size * .45)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${Math.round(size * .5)}px "Tiny5","Galmuri11",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 3; ctx.strokeStyle = K; ctx.strokeText(it.wraps, x + size * .42, y + size * .38);
     ctx.fillStyle = '#ff8fb1'; ctx.fillText(it.wraps, x + size * .42, y + size * .38);
   }
@@ -1538,7 +1540,7 @@ function draw(now) {
   // 효과
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
   ctx.globalAlpha = 1;
-  ctx.font = 'bold 14px system-ui,"Malgun Gothic",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '14px "Tiny5","Galmuri11",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const f of floats) {
     ctx.globalAlpha = Math.min(1, f.life * 1.5);
     ctx.lineWidth = 4; ctx.strokeStyle = K; ctx.strokeText(f.text, f.x, f.y);
