@@ -84,6 +84,7 @@ img{image-rendering:pixelated}
   <div id="buffs"></div>
 </div>
 <div id="hudTR">
+  <button class="hbtn" id="modeBtn">돌아다니기<kbd>F</kbd></button>
   <button class="hbtn" id="helpBtn">만드는 법<kbd>H</kbd></button>
   <button class="hbtn" id="upBtn">업그레이드<kbd>U</kbd></button>
   <button class="hbtn" id="bookBtn">도감<kbd>J</kbd></button>
@@ -110,6 +111,8 @@ img{image-rendering:pixelated}
       <li><b>포장 기계</b>를 여러 번 지나가면 여러 겹 포장! 한 겹마다 +50% (최대 5겹)</li>
       <li><b>합성 기계</b>는 업그레이드에서 <b>합성 연구</b>($600)를 해야 열려요</li>
       <li><b>우클릭</b> 철거 (반값) · <b>1~9</b> 도구 · <b>Tab</b> 도구 탭 바꾸기</li>
+      <li><b>오락실</b>(공장 오른쪽 눈밭): 산타로 걸어가서 <b>E</b> 또는 건물 클릭 → 미니게임 4종! 점수 등급(S/A/B/C)에 따라 돈을 받아요</li>
+      <li><b>F</b> 돌아다니기 모드: 산타를 <b>WASD</b>로 움직여요. <b>스페이스</b>로 점프해서 레일·울타리를 넘고, <b>E</b>로 물건을 들었다 놓아요</li>
       <li><b>엘프 집</b>을 공장 안에 지으면 엘프가 밖으로 나가 트리를 베고, 가장 가까운 <b>나무 상자</b>에 나무를 넣어 줘요</li>
       <li><b>보너스 상자</b>에 선물을 넣으면 팔리고, 10개마다 펑! 하고 보너스 돈이 나와요</li>
       <li>날아가는 <b>루돌프</b>를 클릭하면 보너스!</li>
@@ -150,6 +153,7 @@ img{image-rendering:pixelated}
   </div>
 </div>
 
+<script src="minigames.js"></script>
 <script>
 // ================= 픽셀 아트 (SVG) =================
 const K = '#1b1424';
@@ -431,6 +435,20 @@ const SPRITE_DATA = {
     ".kWWWWk.....",
     "..kWWk......",
     "...kk.......",
+  ]},
+  santa: { p:{k:K,r:'#e63946',R:'#a4161a',w:'#ffffff',s:'#f1d3a8',y:'#ffd166',b:'#3b2a1a'}, r:[
+    "....kkkkk.w.",
+    "...krrrrrkww",
+    "..krrrrrrrk.",
+    "..kwwwwwwwk.",
+    "..ksssssssk.",
+    "..ksksssksk.",
+    "..kwwssswwk.",
+    ".krwwwwwwwrk",
+    "krrrkkyykrrk",
+    "kRrrrrrrrrRk",
+    "..kbbk.kbbk.",
+    "..kkkk.kkkk.",
   ]},
   elf: { p:{k:K,g:'#2fa860',s:'#f1d3a8',w:'#ffffff',r:'#e63946',y:'#ffd166'}, r:[
     "........kwk.",
@@ -899,7 +917,7 @@ function newState() {
     up: { belt:0, src:0, mach:0, price:0, land:0, metal:0, comb:0 },
     count: { house:0 },
     running: false, slow: 0, clock: 0, earn: [], eventT: 50, deerT: 40,
-    boostBelt: 0, boostMach: 0, combo: 0, comboLast: -9, chopped: {},
+    boostBelt: 0, boostMach: 0, combo: 0, comboLast: -9, chopped: {}, mg: { best: {}, cd: {} },
   };
   s.grid[10][24] = { type:'sleigh', fixed:true, cost:0, id:1 };
   return s;
@@ -923,7 +941,7 @@ function save() {
   if (!S.running) return;
   try {
     const g = S.grid.map(r => r.map(b => b ? { type:b.type, dir:b.dir, mat:b.mat, over:b.over, filter:b.filter, fixed:b.fixed, cost:b.cost, id:b.id } : null));
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found, mg:S.mg }));
   } catch (e) {}
 }
 function loadSave() {
@@ -931,7 +949,7 @@ function loadSave() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || d.v !== 3) return null;
     const s = newState();
-    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {};
+    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {}; if (d.mg) s.mg = d.mg;
     Object.assign(s.up, d.up);
     s.grid = d.g.map(r => r.map(b => {
       if (!b || ['bridge', 'sorter', 'snowman', 'lamp'].includes(b.type)) return null;
@@ -980,7 +998,7 @@ const isOutside = (x, y) => inWorld(x, y) && !canBuild(x, y);
 const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0);
 function treeSpot(x, y) {
   const b = bounds();
-  if (!inWorld(x, y)) return false;
+  if (!inWorld(x, y) || inArcadeZone(x, y)) return false;
   if (x >= b.x0 - 1 && y >= b.y0 - 1 && x < b.x1 + 1 && y < b.y1 + 1) return false;
   return hash(x, y) % 5 === 0;
 }
@@ -1005,6 +1023,9 @@ function place(x, y, dir) {
   const why = placeCheck(def, x, y);
   if (why === '') return;
   if (why) { floatText(cx, cy, why, '#ff6b6b'); return; }
+  if (tool !== 'conv' && SANTA.placed && boxTiles(SANTA.x, SANTA.y).some(t => t.x === x && t.y === y)) {
+    floatText(cx, cy, '산타가 서 있어요!', '#ff6b6b'); sfx('error'); return;
+  }
   if (S.money < def.cost) { floatText(cx, cy, '돈이 부족해요!', '#ff6b6b'); sfx('error'); return; }
   S.money -= def.cost;
   const b = makeBuilding(tool, dir);
@@ -1069,6 +1090,7 @@ function pathPoint(x, y, entry, dir, t) {
 // ================= 물건 이동 =================
 // 기계에 여러 곳에서 들어올 때: 설치 번호(id)가 빠른 순서대로 돌아가며 받기
 function rrAccept(m, from, free) {
+  if (from && from.santa) return free;   // 산타가 직접 넣을 땐 순서 안 기다림
   if (!m.wait) m.wait = {};
   m.wait[from.id] = FRAME;
   if (!free) return false;
@@ -1260,6 +1282,7 @@ function update(dt, now) {
   if (!S.running) return;
 
   FRAME++;
+  if (mode === 'walk') updateSanta(dt);
   S.clock += dt;
   S.earn = S.earn.filter(e => S.clock - e.t < 60);
   for (const k of ['slow', 'boostBelt', 'boostMach']) if (S[k] > 0) S[k] = Math.max(0, S[k] - dt);
@@ -1507,6 +1530,7 @@ function draw(now) {
   ctx.imageSmoothingEnabled = false;
   if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   drawGround(ts);
+  drawArcade(ts);
   const g = S.grid;
   const each = fn => { for (let y = 0; y < WROWS; y++) for (let x = 0; x < WCOLS; x++) { const b = g[y][x]; if (b) fn(b, x, y); } };
   each((b, x, y) => { if (b.type === 'conv') drawBelt(b, x, y, ts); });
@@ -1519,9 +1543,10 @@ function draw(now) {
   });
   each((b, x, y) => { if (b.type === 'conv' && b.over) drawOver(b, x, y, ts, b.over); });
   drawElves(ts);
+  if (mode === 'walk') drawSanta(ts);
 
   // 미리보기
-  if (hover && S.running && !drag && inWorld(hover.x, hover.y)) {
+  if (mode !== 'walk' && hover && S.running && !drag && inWorld(hover.x, hover.y)) {
     const { x, y } = hover, b = getB(x, y), def = toolDef(tool);
     let color = '#ffffffaa';
     if (tool === 'del') color = '#ff4d6d';
@@ -1563,6 +1588,121 @@ function draw(now) {
 
 // ================= 화면(UI) =================
 let tool = 'conv', tab = 0, placeDir = 0, hover = null, drag = null;
+
+// ================= 산타 (돌아다니기 모드) =================
+let mode = 'build';
+const keys = {};
+const SANTA = { id: 0, santa: true, x: 0, y: 0, z: 0, vz: 0, face: 2, flip: 1, carry: null, walk: 0, placed: false };
+const SR = 11, SANTA_SPEED = 160;
+const tileOfPx = (px, py) => ({ x: Math.floor(px / T), y: Math.floor(py / T) });
+function boxTiles(px, py) {
+  const out = [];
+  for (const [ox, oy] of [[-SR, -SR], [SR, -SR], [-SR, SR], [SR, SR]]) {
+    const t = tileOfPx(px + ox, py + oy);
+    if (!out.some(o => o.x === t.x && o.y === t.y)) out.push(t);
+  }
+  return out;
+}
+// 산타가 (px,py)로 갈 수 있는지: 기계·트리는 항상 막힘, 레일·울타리는 점프 중에만 지나감
+function santaCanGo(px, py) {
+  const before = boxTiles(SANTA.x, SANTA.y), c = tileOfPx(SANTA.x, SANTA.y), inside = canBuild(c.x, c.y);
+  const grounded = SANTA.z <= 0;
+  for (const t of boxTiles(px, py)) {
+    if (!inWorld(t.x, t.y)) return false;
+    const b = getB(t.x, t.y);
+    if (b && b.type !== 'conv') return false;
+    if (treeAt(t.x, t.y) || inArcade(t.x, t.y)) return false;
+    const was = before.some(o => o.x === t.x && o.y === t.y);
+    if (grounded && !was && ((b && b.type === 'conv') || canBuild(t.x, t.y) !== inside)) return false;
+  }
+  return true;
+}
+function spawnSanta() {
+  const bd = bounds();
+  for (let r = 0; r < 12 && !SANTA.placed; r++)
+    for (let y = bd.y0 + 2 - r; y <= bd.y0 + 2 + r && !SANTA.placed; y++)
+      for (let x = bd.x0 + 2 - r; x <= bd.x0 + 2 + r; x++) {
+        if (!inWorld(x, y) || getB(x, y) || treeAt(x, y)) continue;
+        [SANTA.x, SANTA.y] = tc(x, y); SANTA.placed = true; break;
+      }
+}
+// 혹시 산타가 기계·트리에 끼어 있으면 가장 가까운 빈 칸으로 옮기기
+function unstickSanta() {
+  const stuck = boxTiles(SANTA.x, SANTA.y).some(t => { const b = getB(t.x, t.y); return (b && b.type !== 'conv') || treeAt(t.x, t.y); });
+  if (!stuck) return;
+  const c = tileOfPx(SANTA.x, SANTA.y);
+  for (let r = 1; r < 20; r++) for (let y = c.y - r; y <= c.y + r; y++) for (let x = c.x - r; x <= c.x + r; x++) {
+    if (!inWorld(x, y) || getB(x, y) || treeAt(x, y) || canBuild(x, y) !== canBuild(c.x, c.y)) continue;
+    [SANTA.x, SANTA.y] = tc(x, y); return;
+  }
+}
+function updateSanta(dt) {
+  let dx = 0, dy = 0;
+  if (keys.a || keys.arrowleft) dx--;
+  if (keys.d || keys.arrowright) dx++;
+  if (keys.w || keys.arrowup) dy--;
+  if (keys.s || keys.arrowdown) dy++;
+  if (dx || dy) {
+    const n = Math.hypot(dx, dy), st = SANTA_SPEED * dt;
+    if (santaCanGo(SANTA.x + dx / n * st, SANTA.y)) SANTA.x += dx / n * st;
+    if (santaCanGo(SANTA.x, SANTA.y + dy / n * st)) SANTA.y += dy / n * st;
+    SANTA.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 4) : (dy > 0 ? 2 : 6);
+    if (dx) SANTA.flip = dx > 0 ? 1 : -1;
+    SANTA.walk += dt;
+  } else SANTA.walk = 0;
+  if (SANTA.z > 0 || SANTA.vz > 0) {
+    SANTA.vz -= 900 * dt; SANTA.z += SANTA.vz * dt;
+    if (SANTA.z <= 0) { SANTA.z = 0; SANTA.vz = 0; burst(SANTA.x, SANTA.y + 12, '#ffffff', 5); }
+  }
+}
+function santaJump() { if (SANTA.z <= 0) { SANTA.vz = 290; sfx('place'); } }
+// E: 앞 칸(없으면 발밑)에서 물건 들기 / 앞 칸에 놓기
+function santaAct() {
+  if (nearArcade()) { openArcade(); return; }
+  const c = tileOfPx(SANTA.x, SANTA.y), d = DIRS[SANTA.face];
+  const front = { x: c.x + d[0], y: c.y + d[1] };
+  if (SANTA.carry) {
+    const it = SANTA.carry;
+    it.warned = false;
+    if (push(c.x, c.y, SANTA.face, it, SANTA)) { SANTA.carry = null; sfx('place'); }
+    else { const [fx, fy] = tc(front.x, front.y); floatText(fx, fy, '여기엔 못 놔요', '#ff6b6b'); sfx('error'); }
+    return;
+  }
+  for (const t of [front, c]) {
+    const b = getB(t.x, t.y);
+    if (!b) continue;
+    let it = null;
+    if (b.type === 'conv' && b.item) { it = b.item; b.item = null; }
+    else if ((b.type === 'toy' || b.type === 'comb') && b.out) { it = b.out; b.out = null; }
+    else if (b.type === 'src' && b.queue.length) it = b.queue.shift();
+    if (it) { SANTA.carry = it; sfx('process'); return; }
+  }
+  floatText(SANTA.x, SANTA.y - 30, '들 게 없어요', '#b9a9d6');
+}
+function drawSanta(ts) {
+  const bob = SANTA.walk ? Math.abs(Math.sin(SANTA.walk * 14)) * 2 : 0, h = SANTA.z * .25;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(SANTA.x - 10 + h / 4, SANTA.y + 12, 20 - h / 2, 5);
+  ctx.save(); ctx.translate(SANTA.x, SANTA.y - bob - h);
+  if (SANTA.flip < 0) ctx.scale(-1, 1);
+  spr('santa', 0, -4, 40);
+  ctx.restore();
+  if (SANTA.carry) drawItem(SANTA.carry, SANTA.x, SANTA.y - bob - h - 34, 24);
+  // 앞 칸 표시
+  const c = tileOfPx(SANTA.x, SANTA.y), d = DIRS[SANTA.face];
+  ctx.strokeStyle = 'rgba(255,209,102,.7)'; ctx.lineWidth = 2;
+  ctx.strokeRect((c.x + d[0]) * T + 3, (c.y + d[1]) * T + 3, T - 6, T - 6);
+}
+function setMode(m) {
+  mode = m;
+  if (mode === 'walk' && !SANTA.placed) spawnSanta();
+  if (mode === 'walk') unstickSanta();
+  $('modeBtn').innerHTML = (mode === 'walk' ? '설치 모드' : '돌아다니기') + '<kbd>F</kbd>';
+  $('toolbar').classList.toggle('hidden', mode === 'walk');
+  if (mode === 'walk') {
+    $('hint').style.bottom = '14px';
+    $('hint').textContent = 'WASD·방향키 이동 · 스페이스 점프 (레일·울타리 넘기) · E 들기/놓기 · F 설치 모드';
+  } else renderTools();
+}
 const DIR_NAMES = ['오른쪽', '오른쪽 아래', '아래', '왼쪽 아래', '왼쪽', '왼쪽 위', '위', '오른쪽 위'];
 function renderTools() {
   $('tabs').innerHTML = TABS.map((t, i) => `<button class="tab ${i === tab ? 'sel' : ''}" data-tab="${i}">${t.name}</button>`).join('');
@@ -1582,6 +1722,7 @@ function renderTools() {
   if (TABS[tab].extra) hint = TABS[tab].extra + ' · ' + hint;
   $('hint').textContent = hint;
   requestAnimationFrame(layoutHud);
+  if (mode === 'walk') setMode('walk');
 }
 function setTab(i) { tab = i; if (!TABS[tab].tools.includes(tool)) tool = TABS[tab].tools[0]; renderTools(); }
 function selectTool(id) { const t = toolDef(id); if (!t || isLocked(t)) return; tool = id; renderTools(); }
@@ -1648,7 +1789,7 @@ function toggleSfx() { sfxOn = !sfxOn; if (sfxGain) sfxGain.gain.value = sfxOn ?
 // 화면 고정: 눈밭이 화면 전체를 빈틈없이 덮게 (바깥 우주가 안 보이게)
 function layoutHud() {
   const tb = $('toolbar').getBoundingClientRect();
-  $('hint').style.bottom = (H - tb.top + 8) + 'px';
+  $('hint').style.bottom = mode === 'walk' ? '14px' : (H - tb.top + 8) + 'px';
   fitWorld();
 }
 function fitWorld() {
@@ -1672,6 +1813,8 @@ function startGame(fromSave) {
   recount();
   parts = []; floats = []; deer = null;
   tool = 'conv'; tab = 0; placeDir = 0;
+  mode = 'build'; SANTA.placed = false; SANTA.carry = null; SANTA.z = 0; SANTA.vz = 0;
+  $('toolbar').classList.remove('hidden'); $('modeBtn').innerHTML = '돌아다니기<kbd>F</kbd>';
   renderTools(); refreshUI(); buildBook();
   $('startScreen').classList.add('hidden');
   save();
@@ -1682,6 +1825,9 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   if (!S.running) return;
   if (e.button === 0 && hitDeer(e.clientX, e.clientY)) { catchDeer(); return; }
+  const t0 = tileAt(e);
+  if (e.button === 0 && inArcade(t0.x, t0.y)) { openArcade(); return; }
+  if (mode === 'walk') return;
   const t = tileAt(e);
   if (!inWorld(t.x, t.y)) return;
   cv.setPointerCapture(e.pointerId);
@@ -1730,6 +1876,20 @@ cv.addEventListener('pointerleave', () => { hover = null; });
 document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (!S.running) return;
+  if (mgHandleKey(e, true)) return;
+  keys[k] = true;
+  if (k === 'f') { setMode(mode === 'walk' ? 'build' : 'walk'); return; }
+  if (mode === 'walk') {
+    if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+    if (k === ' ') santaJump();
+    else if (k === 'e') santaAct();
+    else if (k === 'h') toggle('helpModal');
+    else if (k === 'u') toggle('upPanel');
+    else if (k === 'j') toggle('bookModal');
+    else if (k === 'm') toggleSfx();
+    else if (k === 'b') toggleMusic();
+    return;
+  }
   if (k === 'tab') { e.preventDefault(); setTab((tab + 1) % TABS.length); }
   else if (k === 'r') rotateDir();
   else if (k === 'h') toggle('helpModal');
@@ -1741,6 +1901,9 @@ document.addEventListener('keydown', e => {
   else if (k >= '1' && k <= '9') { const id = TABS[tab].tools[+k - 1]; if (id) selectTool(id); }
 });
 
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; mgHandleKey(e, false); });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+$('modeBtn').onclick = () => { if (S.running) setMode(mode === 'walk' ? 'build' : 'walk'); };
 $('helpBtn').onclick = () => toggle('helpModal');
 $('helpClose').onclick = () => toggle('helpModal');
 $('bookBtn').onclick = () => toggle('bookModal');
@@ -1772,6 +1935,7 @@ function loop(now) {
   prev = now;
   update(dt, now);
   draw(now);
+  mgFrame(dt);
   if ((uiTimer -= dt) <= 0) { uiTimer = .2; refreshUI(); }
   if ((saveTimer -= dt) <= 0) { saveTimer = 5; save(); }
   requestAnimationFrame(loop);
