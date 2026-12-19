@@ -1,5 +1,5 @@
 // =====================================================================
-// 산타 공장 폭주 · 재료 뽑기
+// 크리스마스 공장 타이쿤 · 재료 뽑기
 //   재료 50종(나무 + 뽑기 49종) · 7등급 · 100번 천장 · 내 재료 보관함 · 재료 도감
 // index.html 의 게임 코드(S, SPR, MATS, TOYS 등)를 같이 써요.
 // =====================================================================
@@ -170,7 +170,7 @@ function pullOne(force) {
   if (window.fxEvent) fxEvent('gacha', { grade: gr.id, idx: GI[gr.id] });
   return { id, gr, isNew };
 }
-const price = () => Math.max(300, Math.round(incomePerMin() * 2));
+const price = () => 300;   // 뽑기 값은 고정 (돈을 많이 벌어도 안 올라가요)
 function canPull(n, kind) {
   const g = G();
   if (kind === 'legend') return g.legend > 0;
@@ -186,6 +186,7 @@ function pull(n, kind) {
   else S.money -= n === 10 ? price() * 9 : price();
   const res = [];
   for (let i = 0; i < n; i++) res.push(pullOne(kind === 'legend'));
+  if (S.admin) { g.tickets = 9999; g.legend = 9999; }   // 관리자: 뽑기권 무한
   save();
   if (typeof renderTools === 'function' && mode === 'build') renderTools();
   reveal(res);
@@ -386,7 +387,7 @@ function render(force = true) {
   const g = G(), pk = pickupId();
   const sig = [gTab, g.tickets, g.legend, g.pity, canPull(1), canPull(10), canPull(1, 'daily'), price(), pk, Object.keys(g.seen).length, JSON.stringify(S.inv)].join('|');
   document.querySelectorAll('#gachaModal .gtab').forEach(t => t.classList.toggle('sel', +t.dataset.gt === gTab));
-  $('gPills').innerHTML = `<span class="gpill px"><img src="${SPR.ticket.url}" alt="">${g.tickets}</span><span class="gpill px"><img src="${SPR.lticket.url}" alt="">${g.legend}</span><span class="gpill px"><img src="${SPR.coin.url}" alt="">$<em id="gMoney" style="font-style:normal">${fmt(S.money)}</em></span>`;
+  $('gPills').innerHTML = `<span class="gpill px"><img src="${SPR.ticket.url}" alt="">${S.admin ? '∞' : g.tickets}</span><span class="gpill px"><img src="${SPR.lticket.url}" alt="">${S.admin ? '∞' : g.legend}</span><span class="gpill px"><img src="${SPR.coin.url}" alt="">$<em id="gMoney" style="font-style:normal">${fmt(S.money)}</em></span>`;
   const tl = $('gTime'); if (tl) tl.textContent = timeLeft();
   if (!force && sig === lastSig) return;
   lastSig = sig;
@@ -430,7 +431,7 @@ function render(force = true) {
   }
   $('gBody').innerHTML = h;
 }
-function refreshBadge() { if (S && S.running && S.gacha) $('gTicketN').textContent = S.gacha.tickets ? '×' + S.gacha.tickets : ''; }
+function refreshBadge() { if (S && S.running && S.gacha) $('gTicketN').textContent = S.admin ? '×∞' : S.gacha.tickets ? '×' + S.gacha.tickets : ''; }
 window.toggleGacha = open => {
   if (open === false && !$('gAd').classList.contains('hidden')) { closeAd(); return; }
   const m = $('gachaModal'), show = open === undefined ? m.classList.contains('hidden') : open;

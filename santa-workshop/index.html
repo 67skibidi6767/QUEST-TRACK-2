@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>산타 공장 폭주</title>
+<title>크리스마스 공장 타이쿤</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -95,6 +95,17 @@ img{image-rendering:pixelated}
 .hgrades{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .hgrades span{background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:3px 8px;font-size:12px}
 @media (max-width:640px){.hsteps{grid-template-columns:repeat(2,1fr)}.hkeys{grid-template-columns:1fr}}
+
+/* 크리스마스 스크롤바 (모든 창에 적용): 지팡이 사탕 손잡이 + 전나무 숲 길 */
+@supports (-moz-appearance:none){*{scrollbar-color:#e63946 #1e3d2c}}   /* 파이어폭스용 (크롬은 아래 모양을 써요) */
+*::-webkit-scrollbar{width:16px;height:16px}
+*::-webkit-scrollbar-track{background:radial-gradient(circle,#ffffff 1px,transparent 1.5px) 0 0/10px 14px,#1e3d2c;border-left:3px solid #1b1424}
+*::-webkit-scrollbar-track:horizontal{border-left:0;border-top:3px solid #1b1424}
+*::-webkit-scrollbar-thumb{background:repeating-linear-gradient(135deg,#e63946 0 7px,#ffffff 7px 14px);border:3px solid #1b1424;border-radius:8px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+*::-webkit-scrollbar-thumb:hover{background:repeating-linear-gradient(135deg,#ff4d5a 0 7px,#fff3b0 7px 14px)}
+*::-webkit-scrollbar-thumb:active{background:repeating-linear-gradient(135deg,#2fa860 0 7px,#ffffff 7px 14px)}
+*::-webkit-scrollbar-button{display:none}
+*::-webkit-scrollbar-corner{background:#1e3d2c}
 </style>
 </head>
 <body>
@@ -142,8 +153,9 @@ img{image-rendering:pixelated}
 
 <div class="overlay" id="startScreen">
   <div class="modal panel">
-    <h1>산타 공장 폭주</h1>
-    <p>끝없는 크리스마스 공장 타이쿤</p>
+    <h1>크리스마스 공장 타이쿤</h1>
+    <p>끝없는 선물 공장 키우기</p>
+    <p id="stUser" style="margin:4px 0;color:var(--gold)"></p>
     <div class="startArt" id="startArt"></div>
     <p>레일을 깔고 기계를 놓아서 <b>자동 선물 공장</b>을 만들고,<br>숨겨진 장난감을 찾아 공장을 끝없이 키워 보자!</p>
     <div>
@@ -740,7 +752,7 @@ const T = 48;
 const WCOLS = 36, WROWS = 22;
 // 8방향: 오른쪽부터 시계 방향 (짝수 = 상하좌우, 홀수 = 대각선)
 const DIRS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
-const SAVE_KEY = 'santaFactory_v3';
+let SAVE_KEY = 'santaFactory_v3';   // 로그인하면 계정마다 다른 칸에 저장돼요 (extras.js)
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -953,7 +965,7 @@ function save() {
   if (!S.running) return;
   try {
     const g = S.grid.map(r => r.map(b => b ? { type:b.type, dir:b.dir, mat:b.mat, over:b.over, filter:b.filter, fixed:b.fixed, cost:b.cost, id:b.id, xp:b.xp, gacha:b.gacha } : null));
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found, mg:S.mg, fx:S.fx, gacha:S.gacha, inv:S.inv }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found, mg:S.mg, fx:S.fx, gacha:S.gacha, inv:S.inv, admin:!!S.admin }));
     const si = $('saveInd'); si.style.opacity = 1; clearTimeout(save.t); save.t = setTimeout(() => si.style.opacity = 0, 900);
   } catch (e) {
     // 저장이 막혀 있으면 한 번 알려 줘요 (시크릿 창 · 저장 차단 브라우저)
@@ -965,7 +977,7 @@ function loadSave() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || d.v !== 3) return null;
     const s = newState();
-    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {}; if (d.mg) s.mg = d.mg; if (d.fx) s.fx = d.fx; if (d.gacha) s.gacha = d.gacha; if (d.inv) s.inv = d.inv;
+    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {}; if (d.mg) s.mg = d.mg; if (d.fx) s.fx = d.fx; if (d.gacha) s.gacha = d.gacha; if (d.inv) s.inv = d.inv; if (d.admin) s.admin = true;
     Object.assign(s.up, d.up);
     s.grid = d.g.map(r => r.map(b => {
       if (!b || ['bridge', 'sorter', 'snowman', 'lamp'].includes(b.type)) return null;
@@ -1962,6 +1974,7 @@ cv.addEventListener('pointerup', () => {
 cv.addEventListener('pointerleave', () => { hover = null; });
 
 document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;   // 글자 입력 중엔 단축키 무시
   const k = e.key.toLowerCase();
   if (!S.running) return;
   if (mgHandleKey(e, true)) return;

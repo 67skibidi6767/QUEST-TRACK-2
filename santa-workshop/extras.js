@@ -1,5 +1,5 @@
 // =====================================================================
-// 산타 공장 폭주 · 추가 기능 2
+// 크리스마스 공장 타이쿤 · 추가 기능 2
 //   설정 창 / 저장 코드 내보내기·불러오기 / 크리스마스 이벤트(12월 24~25일)
 //   선물 도둑 고블린
 // index.html 의 게임 코드(S, SPR, SANTA, ctx 등)를 같이 써요.
@@ -306,6 +306,203 @@ window.xFrame = dt => {
     : `<img src="${SPR.tree.url}" alt="">크리스마스 이벤트까지 ${daysToXmas()}일`;
   if (on && !announced && !(S.fx && S.fx.tut >= 0)) { announced = true; banner('메리 크리스마스! 오늘은 선물 값 2배 이벤트!', true); }
 };
-window.xStart = () => { gob = null; gobT = 150; announced = false; };
+window.xStart = () => { gob = null; gobT = 150; announced = false; renderAdmin(); };
+
+// ---------------------------------------------------------------------
+// 관리자 코드 (설정 창) : 모든 아이템 · 업그레이드 조절 · 뽑기권 무한 · 돈 조절
+// ---------------------------------------------------------------------
+const ADMIN_CODE = 'jws';
+const as = document.createElement('style');
+as.textContent = `
+#adminBox .srow{flex-wrap:wrap}
+#adminBox input[type=text],#adminBox input[type=number]{font-family:inherit;font-size:14px;padding:6px 8px;background:#fff6e6;color:${INK};border:3px solid ${INK};border-radius:4px;width:150px}
+.abtns{display:flex;gap:6px;flex-wrap:wrap}
+.abtns .btn,.uprow .btn{margin:0;padding:4px 10px;font-size:13px}
+.uprow{display:flex;align-items:center;gap:8px;background:#1a1230;border:3px solid ${INK};border-radius:4px;padding:5px 10px;margin-bottom:6px;font-size:13px}
+.uprow span{flex:1}
+.uprow b{min-width:58px;text-align:center;color:var(--gold)}
+.admTag{color:#ff4d8d;font-weight:900}`;
+document.head.appendChild(as);
+const ab = document.createElement('div');
+ab.id = 'adminBox';
+const codeSec = [...$('setModal').querySelectorAll('.ssec')].find(e => e.textContent.startsWith('저장 코드'));
+codeSec.parentNode.insertBefore(ab, codeSec);
+function renderAdmin() {
+  if (!S || !S.running) { ab.innerHTML = ''; return; }
+  if (!S.admin) {
+    ab.innerHTML = `<div class="ssec">관리자</div>
+      <div class="srow"><span>관리자 코드</span><input type="text" id="admCode" autocomplete="off" placeholder="코드 입력"><button class="btn" id="admGo" style="margin:0;padding:6px 14px;font-size:14px">확인</button></div>
+      <div id="admMsg" style="font-size:13px;color:#ff6b6b;min-height:16px"></div>`;
+    $('admGo').onclick = tryAdmin;
+    $('admCode').addEventListener('keydown', e => { if (e.key === 'Enter') tryAdmin(); });
+    return;
+  }
+  ab.innerHTML = `<div class="ssec">관리자 <span class="admTag">켜짐</span></div>
+    <div class="srow"><span>돈</span><input type="number" id="admMoney" min="0" value="${Math.floor(S.money)}"><button class="btn alt" id="admSet" style="margin:0;padding:6px 12px;font-size:13px">이 금액으로</button></div>
+    <div class="srow"><span>빨리 더하기</span><div class="abtns">${[1000, 10000, 100000, 1000000].map(v => `<button class="btn gray" data-add="${v}">+$${fmt(v)}</button>`).join('')}</div></div>
+    <div class="srow"><span>뽑기권 · 전설 확정권</span><b style="color:var(--gold)">무한 ∞</b></div>
+    <div class="srow"><span>모든 재료 · 도감 · 히든 장난감</span><button class="btn alt" id="admAll" style="margin:0;padding:6px 12px;font-size:13px">다시 채우기</button></div>
+    <div class="ssec" style="font-size:13px">업그레이드 조절</div>
+    ${UPS.map(u => `<div class="uprow"><span>${u.name}</span><button class="btn gray" data-up="${u.id}" data-d="-1">-</button><b>Lv ${S.up[u.id] || 0} / ${u.max}</b><button class="btn gray" data-up="${u.id}" data-d="1">+</button><button class="btn gray" data-up="${u.id}" data-d="99">최대</button></div>`).join('')}
+    <div class="srow"><span>관리자 모드 끄기</span><button class="btn gray" id="admOff" style="margin:0;padding:6px 12px;font-size:13px">끄기</button></div>`;
+  $('admSet').onclick = () => { const v = Math.max(0, Math.floor(+$('admMoney').value || 0)); S.money = v; save(); renderAdmin(); };
+  ab.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { S.money += +b.dataset.add; save(); renderAdmin(); });
+  ab.querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+    const u = UPS.find(x => x.id === b.dataset.up), d = +b.dataset.d;
+    S.up[u.id] = Math.max(0, Math.min(u.max, (S.up[u.id] || 0) + (d === 99 ? u.max : d)));
+    if (typeof renderTools === 'function') renderTools();
+    refreshUI(); save(); renderAdmin();
+  });
+  $('admAll').onclick = () => { giveAll(); banner('관리자: 모든 재료를 다시 채웠어요', true); };
+  $('admOff').onclick = () => { S.admin = false; S.gacha.tickets = 10; S.gacha.legend = 1; save(); renderAdmin(); banner('관리자 모드를 껐어요'); };
+}
+// 모든 재료 99개씩 · 재료 도감 전부 · 히든 장난감 전부 · 합성 기계 열기
+function giveAll() {
+  for (const id in MATS) { S.inv[id] = 99; S.gacha.seen[id] = Math.max(1, S.gacha.seen[id] || 0); }
+  delete S.inv.wood;   // 나무는 상점에서 사요
+  for (const k in TOYS) if (TOYS[k].hidden) S.found[k] = true;
+  S.up.comb = 1;
+  S.gacha.tickets = 9999; S.gacha.legend = 9999;
+  if (typeof buildBook === 'function') buildBook();
+  if (typeof renderTools === 'function') renderTools();
+  save();
+}
+function tryAdmin() {
+  if ($('admCode').value.trim().toLowerCase() !== ADMIN_CODE) { $('admMsg').textContent = '코드가 틀렸어요.'; $('admCode').value = ''; return; }
+  S.admin = true;
+  giveAll();
+  renderAdmin();
+  banner('관리자 모드 켜짐! 모든 재료 · 뽑기권 무한 · 돈 · 업그레이드 조절', true);
+  if (typeof sfx === 'function') sfx('discover');
+}
+const _toggleSet = window.xToggleSettings;
+window.xToggleSettings = open => { _toggleSet(open); if (xSettingsOpen()) renderAdmin(); };
+
+// ---------------------------------------------------------------------
+// 로그인 (이 컴퓨터 안 계정: 닉네임 + 비밀번호 4자리)
+//   계정마다 저장 칸이 따로예요. 다른 컴퓨터로는 저장 코드로 옮겨요.
+//   ※ 이 컴퓨터 브라우저 안에만 있는 간단한 잠금이라 진짜 보안은 아니에요.
+// ---------------------------------------------------------------------
+const ACC_KEY = 'santaFactory_accounts', LAST_KEY = 'santaFactory_lastUser', GUEST_KEY = 'santaFactory_v3';
+let user = null;   // null = 손님
+const accounts = () => { try { return JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { return {}; } };
+const setAccounts = a => { try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); return true; } catch (e) { return false; } };
+const pinHash = (name, pin) => { let h = 5381; for (const ch of 'santa:' + name + ':' + pin) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+const userKey = name => GUEST_KEY + '_u_' + encodeURIComponent(name);
+window.xUser = () => user;
+
+const ls = document.createElement('style');
+ls.textContent = `
+#loginScreen{z-index:12}
+#loginScreen .modal{max-width:460px}
+#loginScreen input[type=text],#loginScreen input[type=password]{width:100%;font-family:inherit;font-size:16px;padding:10px 12px;margin:6px 0;background:#fff6e6;color:${INK};border:3px solid ${INK};border-radius:4px}
+.lgtabs{display:flex;gap:6px;justify-content:center;margin:6px 0 10px}
+#lgUsers{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px}
+#lgUsers button{font-family:inherit;font-weight:800;font-size:13px;padding:5px 10px;background:#2f2350;color:var(--text);border:3px solid ${INK};border-radius:4px;cursor:pointer}
+#lgUsers button.sel{background:#ffd166;color:${INK}}
+#lgMsg{min-height:20px;font-size:13px;margin-top:6px}
+#lgMoveWrap{display:flex;align-items:center;gap:8px;font-size:13px;justify-content:center;margin:4px 0;cursor:pointer}
+.lgnote{font-size:12px;color:var(--muted);margin:10px 0 0}
+#userTag{color:#fff6e6;font-size:14px;white-space:nowrap}
+#stUser a{color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline;margin-left:6px}`;
+document.head.appendChild(ls);
+const ld = document.createElement('div');
+ld.innerHTML = `<div class="overlay" id="loginScreen"><div class="modal panel">
+  <h1 style="font-size:34px">크리스마스 공장 타이쿤</h1>
+  <div class="lgtabs"><button class="tab sel" data-lt="in">로그인</button><button class="tab" data-lt="new">새 계정 만들기</button></div>
+  <div id="lgUsers"></div>
+  <input type="text" id="lgName" maxlength="10" placeholder="닉네임 (2~10글자)" autocomplete="off">
+  <input type="password" id="lgPin" maxlength="4" inputmode="numeric" placeholder="비밀번호 (숫자 4자리)" autocomplete="off">
+  <label id="lgMoveWrap" class="hidden"><input type="checkbox" id="lgMove" checked>지금 이 컴퓨터에 있는 공장을 이 계정으로 가져오기</label>
+  <button class="btn alt" id="lgGo">로그인</button>
+  <div id="lgMsg"></div>
+  <button class="btn gray" id="lgGuest" style="font-size:14px;padding:8px 18px">로그인 없이 하기 (손님)</button>
+  <p class="lgnote">계정은 이 컴퓨터(브라우저)에만 저장돼요. 다른 컴퓨터에서 이어 하려면 설정(O)의 저장 코드를 써요.</p>
+</div></div>`;
+document.body.appendChild(ld.firstElementChild);
+const ut = document.createElement('div');
+ut.id = 'userTag'; ut.className = 's';
+$('hudTL').insertBefore(ut, $('hudTL').firstChild);
+// 설정 창에 로그아웃 버튼
+const lo = document.createElement('div');
+lo.innerHTML = `<div class="ssec">계정</div><div class="srow"><span id="setUser"></span><button class="btn" id="logoutBtn" style="margin:0;padding:6px 14px;font-size:14px">로그아웃 · 계정 바꾸기</button></div>`;
+const setBox = $('setModal').querySelector('.modal');
+setBox.insertBefore(lo, setBox.querySelector('.ssec'));
+while (lo.firstElementChild) setBox.insertBefore(lo.firstElementChild, lo);
+lo.remove();
+
+let lgMode = 'in';
+const lgMsg = (t, ok) => { $('lgMsg').textContent = t; $('lgMsg').style.color = ok ? '#06d6a0' : '#ff6b6b'; };
+const guestHasSave = () => { try { return !!localStorage.getItem(GUEST_KEY); } catch (e) { return false; } };
+function renderLogin() {
+  const accs = Object.keys(accounts());
+  document.querySelectorAll('#loginScreen [data-lt]').forEach(b => b.classList.toggle('sel', b.dataset.lt === lgMode));
+  $('lgGo').textContent = lgMode === 'in' ? '로그인' : '계정 만들고 시작';
+  $('lgUsers').innerHTML = lgMode === 'in' && accs.length
+    ? accs.map(n => `<button data-u="${encodeURIComponent(n)}" class="${$('lgName').value === n ? 'sel' : ''}">${n.replace(/</g, '&lt;')}</button>`).join('') : '';
+  $('lgMoveWrap').classList.toggle('hidden', !(lgMode === 'new' && guestHasSave()));
+  if (lgMode === 'in' && !accs.length) lgMsg('아직 계정이 없어요. "새 계정 만들기"를 눌러 주세요.', true);
+}
+function refreshStart() {
+  const has = hasSave(), c = $('contBtn'), n = $('newBtn');
+  c.classList.toggle('hidden', !has);
+  n.classList.toggle('gray', has);
+  n.style.fontSize = has ? '14px' : ''; n.style.padding = has ? '8px 18px' : '';
+  c.style.fontSize = '22px'; c.style.padding = '14px 44px';
+  const who = user ? user + '님' : '손님';
+  c.textContent = '이어하기 (' + who + '의 공장)';
+  $('stUser').innerHTML = `${who}, 어서 와요!<a id="stSwitch">계정 바꾸기</a>`;
+  $('stSwitch').onclick = () => logout();
+  $('userTag').textContent = who;
+  $('setUser').textContent = user ? user + ' 로그인 중' : '손님으로 하는 중 (로그인 안 함)';
+}
+function enter(name) {
+  user = name;
+  SAVE_KEY = name ? userKey(name) : GUEST_KEY;
+  try { if (name) localStorage.setItem(LAST_KEY, name); } catch (e) {}
+  $('loginScreen').classList.add('hidden');
+  refreshStart();
+}
+function logout() {
+  if (S.running) save();
+  location.reload();
+}
+$('logoutBtn').onclick = logout;
+$('loginScreen').addEventListener('click', e => {
+  const t = e.target.closest('[data-lt],[data-u]');
+  if (!t) return;
+  if (t.dataset.lt) { lgMode = t.dataset.lt; lgMsg(''); renderLogin(); }
+  else { $('lgName').value = decodeURIComponent(t.dataset.u); renderLogin(); $('lgPin').focus(); }
+});
+$('lgGo').onclick = () => {
+  const name = $('lgName').value.trim(), pin = $('lgPin').value.trim(), accs = accounts();
+  if (name.length < 2) return lgMsg('닉네임은 2글자 이상이에요.');
+  if (!/^\d{4}$/.test(pin)) return lgMsg('비밀번호는 숫자 4자리예요.');
+  if (lgMode === 'new') {
+    if (accs[name]) return lgMsg('이미 있는 닉네임이에요. 다른 닉네임을 써 주세요.');
+    accs[name] = { h: pinHash(name, pin), t: Date.now() };
+    if (!setAccounts(accs)) return lgMsg('이 브라우저는 저장을 막고 있어요.');
+    if (guestHasSave() && $('lgMove').checked) {
+      try { localStorage.setItem(userKey(name), localStorage.getItem(GUEST_KEY)); } catch (e) {}
+    }
+    enter(name);
+    banner(name + '님 계정을 만들었어요!', true);
+  } else {
+    if (!accs[name]) return lgMsg('그런 닉네임이 없어요. 새 계정을 만들어 주세요.');
+    if (accs[name].h !== pinHash(name, pin)) { $('lgPin').value = ''; return lgMsg('비밀번호가 틀렸어요.'); }
+    enter(name);
+  }
+  $('lgPin').value = '';
+};
+['lgName', 'lgPin'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('lgGo').click(); }));
+$('lgPin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+$('lgGuest').onclick = () => enter(null);
+// 처음 화면: 계정이 있으면 마지막 사람 이름을 미리 넣어 둬요
+(() => {
+  const accs = Object.keys(accounts());
+  lgMode = accs.length ? 'in' : 'new';
+  try { const last = localStorage.getItem(LAST_KEY); if (last && accs.includes(last)) $('lgName').value = last; } catch (e) {}
+  renderLogin();
+})();
 window.xDebugGoblin = () => gob;   // 테스트용
 })();
