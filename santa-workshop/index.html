@@ -72,6 +72,29 @@ img{image-rendering:pixelated}
 .card b{color:var(--gold)}
 .card small{color:var(--muted);text-align:center}
 .card.secret{border-color:#7b2cbf}
+
+.helpBox{max-width:760px;text-align:left}
+.helpBox h3{text-align:center}
+.htabs{display:flex;gap:6px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}
+.hsec{margin:0 0 6px;color:var(--gold);font-size:15px}
+.hsteps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.hstep{background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:8px 6px;text-align:center;font-size:12px;line-height:1.4;position:relative}
+.hstep img{width:40px;height:40px;display:block;margin:2px auto 4px}
+.hstep b{display:block;color:var(--text);font-size:13px}
+.hstep .no{position:absolute;top:-10px;left:-8px;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:4px;width:24px;height:24px;line-height:18px;text-align:center;font-weight:900}
+.hstep small{color:var(--muted)}
+.hcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
+.hcard{display:flex;gap:10px;align-items:center;background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:8px;font-size:13px;line-height:1.45}
+.hcard img{width:38px;height:38px;flex:none}
+.hcard b{color:var(--gold)}
+.hkeys{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hkeys>div{background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:10px}
+.hk{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:13px;border-bottom:2px dashed #2f2350}
+.hk:last-child{border:0}
+.hk kbd{font-family:inherit;background:#fff6e6;color:var(--ink);border:2px solid var(--ink);border-radius:3px;padding:0 6px;font-weight:900;white-space:nowrap}
+.hgrades{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.hgrades span{background:#1a1230;border:3px solid var(--ink);border-radius:4px;padding:3px 8px;font-size:12px}
+@media (max-width:640px){.hsteps{grid-template-columns:repeat(2,1fr)}.hkeys{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -81,6 +104,7 @@ img{image-rendering:pixelated}
   <div class="s"><img id="icCoin" alt=""> $<span id="money">0</span></div>
   <div class="s"><img id="icGift" alt=""> <span id="gifts">0</span></div>
   <div class="rate">1분에 $<span id="rate">0</span></div>
+  <div class="rate" id="saveInd" style="color:#06d6a0;transition:opacity .6s;opacity:0">저장됨</div>
   <div id="buffs"></div>
 </div>
 <div id="hudTR">
@@ -98,25 +122,11 @@ img{image-rendering:pixelated}
 <div id="upPanel" class="panel hidden"><h3>공장 업그레이드</h3><div id="upList"></div></div>
 
 <div class="overlay hidden" id="helpModal">
-  <div class="modal panel">
+  <div class="modal panel helpBox">
     <h3>만드는 법</h3>
-    <div id="helpRecipes"></div>
-    <ul class="helpList">
-      <li><b>나무</b>는 기본 · <b>털실</b>은 한 번에 2개씩 (대신 곰인형은 싸요) · <b>금속</b>은 느리지만 로봇이 비싸요</li>
-      <li><b>기차 선물</b>을 팔면 레일 부스트 · <b>곰인형 선물</b>을 연속으로 팔면 콤보 · <b>로봇 선물</b>을 팔면 기계 파워</li>
-      <li>장난감 기계 하나에 여러 상자를 붙이면 <b>먼저 설치한 순서대로</b> 돌아가며 들어가요</li>
-      <li>비밀 장난감은 <b>합성 기계</b>에서만 나와요. 장난감 2개나 서로 다른 재료 2개를 넣어 보세요!</li>
-      <li><b>클릭</b> 설치 · <b>드래그</b> 레일 깔기 (꺾으면 곡선) · <b>설치된 것 클릭</b> 돌리기 · <b>R</b> 방향</li>
-      <li>기계·상자는 <b>대각선</b>으로도 돌릴 수 있어요 (레일은 대각선 안 돼요)</li>
-      <li><b>포장 기계</b>를 여러 번 지나가면 여러 겹 포장! 한 겹마다 +50% (최대 5겹)</li>
-      <li><b>합성 기계</b>는 업그레이드에서 <b>합성 연구</b>($600)를 해야 열려요</li>
-      <li><b>우클릭</b> 철거 (반값) · <b>1~9</b> 도구 · <b>Tab</b> 도구 탭 바꾸기</li>
-      <li><b>오락실</b>(공장 오른쪽 눈밭): 산타로 걸어가서 <b>E</b> 또는 건물 클릭 → 미니게임 4종! 점수 등급(S/A/B/C)에 따라 돈을 받아요</li>
-      <li><b>F</b> 돌아다니기 모드: 산타를 <b>WASD</b>로 움직여요. <b>스페이스</b>로 점프해서 레일·울타리를 넘고, <b>E</b>로 물건을 들었다 놓아요</li>
-      <li><b>엘프 집</b>을 공장 안에 지으면 엘프가 밖으로 나가 트리를 베고, 가장 가까운 <b>나무 상자</b>에 나무를 넣어 줘요</li>
-      <li><b>보너스 상자</b>에 선물을 넣으면 팔리고, 10개마다 펑! 하고 보너스 돈이 나와요</li>
-      <li>날아가는 <b>루돌프</b>를 클릭하면 보너스!</li>
-    </ul>
+    <div class="htabs" id="hTabs"></div>
+    <div id="hBody"></div>
+    <div id="helpRecipes" hidden></div>
     <button class="btn" id="helpClose">닫기 (H)</button>
   </div>
 </div>
@@ -154,6 +164,9 @@ img{image-rendering:pixelated}
 </div>
 
 <script src="minigames.js"></script>
+<script src="features.js"></script>
+<script src="gacha.js"></script>
+<script src="extras.js"></script>
 <script>
 // ================= 픽셀 아트 (SVG) =================
 const K = '#1b1424';
@@ -755,13 +768,12 @@ const TOYS = {
   robobear:  { spr:'robobear',  gift:'giftStar',  price:100, name:'로봇 곰',   hidden:'곰인형 + 로봇 합성' },
 };
 for (const k in TOYS) if (TOYS[k].hidden) SPR[k + '_sil'] = makeSprite(SPRITE_DATA[k], true);
+gachaRegister();   // 뽑기 재료 49종 · 장난감 · 등급 선물 그림 등록 (gacha.js)
 const COMBO = { 'cloth+wood':'horse', 'metal+wood':'rocket', 'cloth+metal':'dog', 'train+train':'coaster', 'bear+bear':'bigbear', 'robot+robot':'mech', 'bear+train':'beartrain', 'robot+train':'santaexp', 'bear+robot':'robobear' };
 
 const TOOLS = [
   { id:'conv',      name:'레일',      spr:'belt',    cost:4,   zone:'in',   hint:'클릭·드래그로 레일을 깔아요. 꺾으면 곡선 레일이 돼요 (대각선은 안 돼요)' },
   { id:'src_wood',  name:'나무 상자',  spr:'log',     cost:25,  zone:'in',   hint:'나무를 내보내요. 기본 재료' },
-  { id:'src_cloth', name:'털실 상자',  spr:'yarn',    cost:30,  zone:'in',   hint:'털실을 한 번에 2개씩 내보내요' },
-  { id:'src_metal', name:'금속 상자',  spr:'bolt',    cost:50,  zone:'in',   hint:'금속은 느리지만 로봇이 비싸요 (로봇 연구 필요)', lock:'metal' },
   { id:'toy',       name:'장난감 기계', spr:'hammer',  cost:60,  zone:'in',   hint:'재료 → 장난감. 여러 상자를 붙이면 설치한 순서대로 돌아가요' },
   { id:'comb',      name:'합성 기계',  spr:'comb',    cost:150, zone:'in',   hint:'장난감 2개나 서로 다른 재료 2개를 합쳐서 비밀 장난감을 만들어요 (합성 연구 필요)', lock:'comb' },
   { id:'sleigh',    name:'썰매',      spr:'sleigh',  cost:120, zone:'in',   hint:'선물을 받아서 팔아요' },
@@ -772,8 +784,9 @@ const TOOLS = [
   { id:'del',       name:'철거',      spr:'del',     cost:0,   zone:'any',  hint:'클릭한 걸 철거해요 (반값 돌려받기)' },
 ];
 const TABS = [
-  { name:'공장',     tools:['conv','src_wood','src_cloth','src_metal','toy','comb','sleigh','house','del'] },
+  { name:'공장',     tools:['conv','src_wood','toy','comb','sleigh','house','del'] },
   { name:'레일 장치', tools:['wrap','paint','bonus','del'] },
+  { name:'내 재료',   tools:[], dyn:true, extra:'뽑기(P)로 재료를 모아요' },
 ];
 const ROTATABLE = new Set(['src', 'toy', 'comb']);
 const UPS = [
@@ -782,14 +795,13 @@ const UPS = [
   { id:'mach',  name:'기계 속도',   spr:'hammer', base:120, mul:1.6,  max:10, desc:'장난감·합성 기계가 더 빨라져요' },
   { id:'price', name:'선물 가격',   spr:'coin',   base:150, mul:1.75, max:15, desc:'선물이 25%씩 더 비싸게 팔려요' },
   { id:'land',  name:'공장 넓히기', spr:'tree',   base:250, mul:1.7,  max:6,  desc:'공장 땅이 사방으로 한 칸 넓어져요' },
-  { id:'metal', name:'로봇 연구',   spr:'robot',  base:400, mul:1,    max:1,  desc:'금속 상자와 로봇 선물이 열려요' },
   { id:'comb',  name:'합성 연구',   spr:'comb',   base:600, mul:1,    max:1,  desc:'합성 기계가 열려요. 장난감 2개로 비밀 장난감을!' },
 ];
 const upCost = u => Math.round(u.base * Math.pow(u.mul, S.up[u.id] || 0));
 const beltSpeed = () => (1.4 + .3 * S.up.belt) * (S.slow > 0 ? .5 : 1) * (S.boostBelt > 0 ? 1.5 : 1);
 const srcTime = mat => MATS[mat].time * Math.pow(.85, S.up.src);
-const machTime = base => base * Math.pow(.85, S.up.mach) / (S.boostMach > 0 ? 1.6 : 1);
-const priceMul = () => (1 + .25 * S.up.price);
+const machTime = base => base * Math.pow(.85, S.up.mach) / (S.boostMach > 0 ? 1.6 : 1) / (S.cheer > 0 ? 2 : 1);
+const priceMul = () => (1 + .25 * S.up.price) * (window.xIsXmas && xIsXmas() ? 2 : 1);
 
 // ================= 소리 =================
 let AC = null, sfxGain, musicGain, noiseBuf, sfxOn = true, musicOn = true;
@@ -913,7 +925,7 @@ function newState() {
   const emptyGrid = () => Array.from({ length: WROWS }, () => Array(WCOLS).fill(null));
   const s = {
     grid: emptyGrid(),
-    money: 500, gifts: 0, nid: 1, found: {},
+    money: 500, gifts: 0, nid: 1, found: {}, inv: {},
     up: { belt:0, src:0, mach:0, price:0, land:0, metal:0, comb:0 },
     count: { house:0 },
     running: false, slow: 0, clock: 0, earn: [], eventT: 50, deerT: 40,
@@ -940,22 +952,26 @@ function recount() {
 function save() {
   if (!S.running) return;
   try {
-    const g = S.grid.map(r => r.map(b => b ? { type:b.type, dir:b.dir, mat:b.mat, over:b.over, filter:b.filter, fixed:b.fixed, cost:b.cost, id:b.id } : null));
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found, mg:S.mg }));
-  } catch (e) {}
+    const g = S.grid.map(r => r.map(b => b ? { type:b.type, dir:b.dir, mat:b.mat, over:b.over, filter:b.filter, fixed:b.fixed, cost:b.cost, id:b.id, xp:b.xp, gacha:b.gacha } : null));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:3, g, money:S.money, gifts:S.gifts, up:S.up, nid:S.nid, found:S.found, mg:S.mg, fx:S.fx, gacha:S.gacha, inv:S.inv }));
+    const si = $('saveInd'); si.style.opacity = 1; clearTimeout(save.t); save.t = setTimeout(() => si.style.opacity = 0, 900);
+  } catch (e) {
+    // 저장이 막혀 있으면 한 번 알려 줘요 (시크릿 창 · 저장 차단 브라우저)
+    if (!save.warned) { save.warned = true; banner('저장이 안 돼요! 이 브라우저가 저장을 막고 있어요'); }
+  }
 }
 function loadSave() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || d.v !== 3) return null;
     const s = newState();
-    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {}; if (d.mg) s.mg = d.mg;
+    s.money = d.money; s.gifts = d.gifts; s.nid = d.nid || 1; s.found = d.found || {}; if (d.mg) s.mg = d.mg; if (d.fx) s.fx = d.fx; if (d.gacha) s.gacha = d.gacha; if (d.inv) s.inv = d.inv;
     Object.assign(s.up, d.up);
     s.grid = d.g.map(r => r.map(b => {
       if (!b || ['bridge', 'sorter', 'snowman', 'lamp'].includes(b.type)) return null;
       const toolId = b.type === 'src' ? 'src_' + b.mat : b.type;
       const nb = makeBuilding(toolId, b.dir || 0);
-      nb.dir = b.dir; nb.cost = b.cost; nb.id = b.id; nb.fixed = b.fixed;
+      nb.dir = b.dir; nb.cost = b.cost; nb.id = b.id; nb.fixed = b.fixed; if (b.xp) nb.xp = b.xp; if (b.gacha) nb.gacha = true;
       if (b.over && b.over !== 'elf') nb.over = b.over;
       if (b.filter) nb.filter = b.filter;
       return nb;
@@ -975,7 +991,7 @@ function burst(x, y, color, n) {
 }
 function floatText(x, y, text, color) { floats.push({ x, y, text, color, life: 1.2 }); }
 function banner(text, gold) { const b = $('banner'); b.textContent = text; b.classList.add('show'); b.classList.toggle('gold', !!gold); bannerTimer = 2.8; }
-function addMoney(n) { S.money += n; S.earn.push({ t: S.clock, a: n }); }
+function addMoney(n) { S.money += n; S.earn.push({ t: S.clock, a: n }); fxEvent('earn', n); }
 function warn(it, x, y, text) {
   if (it.warned) return;
   it.warned = true;
@@ -1005,7 +1021,8 @@ function treeSpot(x, y) {
 const treeAt = (x, y) => treeSpot(x, y) && !getB(x, y) && !((S.chopped[x + ',' + y] || 0) > S.clock);
 const isLocked = t => t.lock && !S.up[t.lock];
 const tc = (x, y) => [x * T + T / 2, y * T + T / 2];
-const toolDef = id => TOOLS.find(t => t.id === id);
+const toolDef = id => id.startsWith('inv_') ? gachaToolDef(id) : TOOLS.find(t => t.id === id);
+const tabTools = i => TABS[i].dyn ? [...invTools(), 'del'] : TABS[i].tools;
 
 function placeCheck(def, x, y) {
   if (!inWorld(x, y) || getB(x, y)) return '';
@@ -1026,11 +1043,18 @@ function place(x, y, dir) {
   if (tool !== 'conv' && SANTA.placed && boxTiles(SANTA.x, SANTA.y).some(t => t.x === x && t.y === y)) {
     floatText(cx, cy, '산타가 서 있어요!', '#ff6b6b'); sfx('error'); return;
   }
+  if (def.inv && !(S.inv[def.mat] > 0)) { floatText(cx, cy, '보관함에 없어요', '#ff6b6b'); sfx('error'); return; }
   if (S.money < def.cost) { floatText(cx, cy, '돈이 부족해요!', '#ff6b6b'); sfx('error'); return; }
   S.money -= def.cost;
-  const b = makeBuilding(tool, dir);
+  const b = makeBuilding(def.inv ? 'src_' + def.mat : tool, dir);
   b.cost = def.cost; b.id = ++S.nid;
+  if (def.inv) {
+    b.gacha = true; S.inv[def.mat]--;
+    if (!(S.inv[def.mat] > 0)) { delete S.inv[def.mat]; tool = tabTools(tab)[0]; }
+    renderTools();
+  }
   S.grid[y][x] = b;
+  fxEvent('place', tool);
   recount();
   burst(cx, cy, '#ffffff', 5); sfx('place');
 }
@@ -1039,7 +1063,7 @@ function placeOver(x, y, kind) {
   if (!b || b.type !== 'conv') { floatText(cx, cy, '레일 위에 설치해요!', '#ff6b6b'); sfx('error'); return; }
   if (b.over) return;
   if (S.money < cost) { floatText(cx, cy, '돈이 부족해요!', '#ff6b6b'); sfx('error'); return; }
-  S.money -= cost; b.over = kind;
+  S.money -= cost; b.over = kind; fxEvent('place', kind);
   burst(cx, cy, kind === 'wrap' ? '#ff4d8d' : kind === 'elf' ? '#2fa860' : '#ffd166', 10); sfx('place');
 }
 function removeAt(x, y) {
@@ -1048,6 +1072,7 @@ function removeAt(x, y) {
   if (!b) return;
   if (b.fixed) { floatText(cx, cy, '기본 썰매는 못 치워요', '#ff6b6b'); return; }
   if (b.type === 'conv' && b.over) { S.money += Math.floor(toolDef(b.over).cost / 2); b.over = null; }
+  else if (b.gacha) { S.inv[b.mat] = (S.inv[b.mat] || 0) + 1; S.grid[y][x] = null; floatText(cx, cy - 10, '보관함으로', '#4cc9f0'); if (tab === 2) renderTools(); }
   else { S.money += Math.floor((b.cost || 0) / 2); S.grid[y][x] = null; recount(); }
   burst(cx, cy, '#b9a9d6', 8); sfx('remove');
 }
@@ -1132,7 +1157,7 @@ function push(x, y, dir, it, from) {
       return true;
     case 'comb': {
       // 기본 장난감 2개, 또는 서로 다른 재료 2개만 합성 가능
-      const ok = it.kind === 'raw' || (it.kind === 'toy' && BASE.includes(it.type));
+      const ok = (it.kind === 'raw' && ['wood', 'cloth', 'metal'].includes(it.type)) || (it.kind === 'toy' && BASE.includes(it.type));
       const fits = ok && (b.slots.length !== 1 || COMBO[[b.slots[0], it.type].sort().join('+')]);
       if (!fits) { warn(it, nx, ny, '이건 합성이 안 돼요!'); return false; }
       if (!rrAccept(b, from, b.slots.length < 2)) return false;
@@ -1146,6 +1171,7 @@ function push(x, y, dir, it, from) {
   return false;
 }
 function sell(it, x, y) {
+  fxEvent('sold', it);
   const [cx, cy] = tc(x, y);
   if (it.kind === 'gift') {
     const toy = TOYS[it.type];
@@ -1165,6 +1191,7 @@ function sell(it, x, y) {
     burst(cx, cy, '#ffd166', toy.hidden ? 30 : 10);
     if (toy.hidden) burst(cx, cy, '#c77dff', 20);
     sfx('sell');
+    fxEvent('gift', it);
     return p;
   } else if (it.kind === 'toy') {
     addMoney(2); floatText(cx, cy - 16, '+$2 포장 안 됨', '#b9a9d6'); sfx('sell');
@@ -1185,7 +1212,7 @@ function catchDeer() {
   banner('루돌프 보너스! +$' + fmt(bonus));
   const w = screenToWorld(deer.x, deer.y);
   burst(w.x, w.y, '#ffd166', 30); burst(w.x, w.y, '#ef476f', 15);
-  sfx('deer');
+  sfx('deer'); fxEvent('deer');
   deer = null;
 }
 function incomePerMin() { return S.earn.reduce((s, e) => s + e.a, 0); }
@@ -1201,8 +1228,8 @@ function nearestWoodCrate(px, py) {
   }));
   return best;
 }
-function moveTo(e, tx, ty, dt) {
-  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy), st = ELF_SPEED * dt;
+function moveTo(e, tx, ty, dt, spd = ELF_SPEED) {
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy), st = spd * dt;
   if (d <= st) { e.x = tx; e.y = ty; return true; }
   e.x += dx / d * st; e.y += dy / d * st; e.face = dx < 0 ? -1 : 1;
   return false;
@@ -1210,7 +1237,7 @@ function moveTo(e, tx, ty, dt) {
 // 엘프: 가까운 트리로 가서 베고 → 가장 가까운 나무 상자에 나무 2개 넣기
 function updateElf(home, hx, hy, dt, taken) {
   if (!home.elf) { const [cx, cy] = tc(hx, hy); home.elf = { x: cx, y: cy + 10, state: 'idle', timer: 1, face: 1 }; }
-  const e = home.elf;
+  const e = home.elf, lv = fxElfLv(home), spd = ELF_SPEED * (1 + .18 * (lv - 1));
   if (e.state === 'idle') {
     if ((e.timer -= dt) > 0) return;
     let best = null, bd = 1e9;
@@ -1226,7 +1253,7 @@ function updateElf(home, hx, hy, dt, taken) {
   if (e.state === 'go') {
     if (!treeAt(e.tree.x, e.tree.y)) { e.state = 'idle'; e.tree = null; e.timer = .3; return; }
     const [cx, cy] = tc(e.tree.x, e.tree.y);
-    if (moveTo(e, cx - 14 * e.face, cy + 10, dt)) { e.state = 'chop'; e.timer = 2; }
+    if (moveTo(e, cx - 14 * e.face, cy + 10, dt, spd)) { e.state = 'chop'; e.timer = 2 / (1 + .25 * (lv - 1)); }
   } else if (e.state === 'chop') {
     if (Math.random() < dt * 8) parts.push({ x: e.x + 14 * e.face, y: e.y - 10, vx: (Math.random() - .5) * 80, vy: -60, life: .4, max: .4, color: '#8a5a2b', size: 3 });
     if ((e.timer -= dt) <= 0) {
@@ -1236,12 +1263,14 @@ function updateElf(home, hx, hy, dt, taken) {
   } else if (e.state === 'back') {
     const c = nearestWoodCrate(e.x, e.y);
     const [tx, ty] = c ? tc(c.x, c.y) : tc(hx, hy);
-    if (moveTo(e, tx, ty + 10, dt)) {
+    if (moveTo(e, tx, ty + 10, dt, spd)) {
       if (c && c.b.queue.length < 8) {
         c.b.queue.push({ kind:'raw', type:'wood' }, { kind:'raw', type:'wood' });
         floatText(tx, ty - 20, '나무 +2', '#e8c08a');
       } else { addMoney(4); floatText(tx, ty - 20, '+$4', '#ffd166'); }
-      sfx('coin');
+      sfx('coin'); fxEvent('wood');
+      home.xp = (home.xp || 0) + 1;
+      if (fxElfLv(home) > lv) { floatText(e.x, e.y - 34, '엘프 Lv ' + fxElfLv(home) + '!', '#ffd166'); burst(e.x, e.y - 10, '#ffd166', 16); sfx('buy'); }
       e.carry = false; e.state = 'idle'; e.timer = .5;
     }
   }
@@ -1257,6 +1286,14 @@ function drawElves(ts) {
     spr('elf', 0, 0, 24);
     ctx.restore();
     if (e.carry) spr('log', e.x, e.y - bob - 18, 18);
+    const lv = fxElfLv(b);
+    if (lv > 1) {
+      ctx.font = '11px "Tiny5","Galmuri11",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const col = ['', '#9aa6c0', '#4cc9f0', '#2fa860', '#c77dff', '#ffd166'][lv];
+      ctx.lineWidth = 3; ctx.strokeStyle = K; ctx.strokeText('Lv' + lv, e.x, e.y - bob - (e.carry ? 30 : 20));
+      ctx.fillStyle = col; ctx.fillText('Lv' + lv, e.x, e.y - bob - (e.carry ? 30 : 20));
+      if (lv >= 5 && Math.random() < .2) parts.push({ x: e.x + (Math.random() - .5) * 20, y: e.y - 10, vx: 0, vy: -30, life: .5, max: .5, color: '#ffd166', size: 2 });
+    }
   }));
 }
 
@@ -1522,13 +1559,13 @@ function drawSnow() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = S.slow > 0 ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)';
-  for (const f of snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.r, f.r);
+  if (!window.xNoSnow) for (const f of snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.r, f.r);
 }
 function draw(now) {
   const ts = now / 1000;
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W / 2 - cam.x * cam.z), DPR * (H / 2 - cam.y * cam.z));
   ctx.imageSmoothingEnabled = false;
-  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  if (shake > 0 && !window.xNoShake) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   drawGround(ts);
   drawArcade(ts);
   const g = S.grid;
@@ -1544,6 +1581,7 @@ function draw(now) {
   each((b, x, y) => { if (b.type === 'conv' && b.over) drawOver(b, x, y, ts, b.over); });
   drawElves(ts);
   if (mode === 'walk') drawSanta(ts);
+  fxDrawWorld(ts);
 
   // 미리보기
   if (mode !== 'walk' && hover && S.running && !drag && inWorld(hover.x, hover.y)) {
@@ -1557,7 +1595,7 @@ function draw(now) {
       color = ok ? '#ffd166' : '#ff4d6d';
     } else if (!b) {
       const dir = tool === 'conv' ? placeDir - placeDir % 2 : placeDir;
-      ctx.globalAlpha = .5; drawBuilding(Object.assign(makeBuilding(tool, dir), { dir }), x, y, ts); ctx.globalAlpha = 1;
+      ctx.globalAlpha = .5; drawBuilding(Object.assign(makeBuilding(def.inv ? 'src_' + def.mat : tool, dir), { dir }), x, y, ts); ctx.globalAlpha = 1;
       color = placeCheck(def, x, y) === null && S.money >= def.cost && !isLocked(def) ? '#ffd166' : '#ff4d6d';
     }
     ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
@@ -1573,7 +1611,8 @@ function draw(now) {
   }
   ctx.globalAlpha = 1;
 
-  // 화면 위: 눈, 루돌프
+  // 화면 위: 낮·밤, 눈, 루돌프
+  fxDrawOverlay(ts);
   drawSnow();
   if (deer) {
     const bob = Math.sin(deer.t * 8) * 6;
@@ -1642,8 +1681,9 @@ function updateSanta(dt) {
   if (keys.d || keys.arrowright) dx++;
   if (keys.w || keys.arrowup) dy--;
   if (keys.s || keys.arrowdown) dy++;
+  if (!dx && !dy && SANTA.dashT > 0) { dx = DIRS[SANTA.face][0]; dy = DIRS[SANTA.face][1]; }
   if (dx || dy) {
-    const n = Math.hypot(dx, dy), st = SANTA_SPEED * dt;
+    const n = Math.hypot(dx, dy), st = SANTA_SPEED * dt * (SANTA.dashT > 0 ? 3.2 : 1);
     if (santaCanGo(SANTA.x + dx / n * st, SANTA.y)) SANTA.x += dx / n * st;
     if (santaCanGo(SANTA.x, SANTA.y + dy / n * st)) SANTA.y += dy / n * st;
     SANTA.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 4) : (dy > 0 ? 2 : 6);
@@ -1652,10 +1692,10 @@ function updateSanta(dt) {
   } else SANTA.walk = 0;
   if (SANTA.z > 0 || SANTA.vz > 0) {
     SANTA.vz -= 900 * dt; SANTA.z += SANTA.vz * dt;
-    if (SANTA.z <= 0) { SANTA.z = 0; SANTA.vz = 0; burst(SANTA.x, SANTA.y + 12, '#ffffff', 5); }
+    if (SANTA.z <= 0) { SANTA.z = 0; SANTA.vz = 0; burst(SANTA.x, SANTA.y + 12, '#ffffff', 5); fxSfx('land'); }
   }
 }
-function santaJump() { if (SANTA.z <= 0) { SANTA.vz = 290; sfx('place'); } }
+function santaJump() { if (SANTA.z <= 0) { SANTA.vz = 290; fxSfx('jump'); } }
 // E: 앞 칸(없으면 발밑)에서 물건 들기 / 앞 칸에 놓기
 function santaAct() {
   if (nearArcade()) { openArcade(); return; }
@@ -1700,31 +1740,32 @@ function setMode(m) {
   $('toolbar').classList.toggle('hidden', mode === 'walk');
   if (mode === 'walk') {
     $('hint').style.bottom = '14px';
-    $('hint').textContent = 'WASD·방향키 이동 · 스페이스 점프 (레일·울타리 넘기) · E 들기/놓기 · F 설치 모드';
+    $('hint').textContent = 'WASD 이동 · 스페이스 점프 · E 들기/놓기 · Shift 대시 · G 자석 · R 엘프 응원 · F 설치 모드';
   } else renderTools();
 }
 const DIR_NAMES = ['오른쪽', '오른쪽 아래', '아래', '왼쪽 아래', '왼쪽', '왼쪽 위', '위', '오른쪽 위'];
 function renderTools() {
   $('tabs').innerHTML = TABS.map((t, i) => `<button class="tab ${i === tab ? 'sel' : ''}" data-tab="${i}">${t.name}</button>`).join('');
   document.querySelectorAll('#tabs .tab').forEach(el => el.onclick = () => setTab(+el.dataset.tab));
-  $('toolRow').innerHTML = TABS[tab].tools.map((id, i) => {
+  $('toolRow').classList.toggle('scroll', !!TABS[tab].dyn);
+  $('toolRow').innerHTML = tabTools(tab).map((id, i) => {
     const t = toolDef(id);
-    return `<button class="tool ${id === tool ? 'sel' : ''} ${isLocked(t) ? 'locked' : ''}" data-id="${id}">
-      <span class="key">${i + 1}</span><img src="${SPR[t.spr].url}" alt="">${t.name}
-      <span class="cost">${t.cost ? '$' + t.cost : '반값'}</span></button>`;
+    return `<button class="tool ${id === tool ? 'sel' : ''} ${isLocked(t) ? 'locked' : ''} ${t.inv ? 'invTool' : ''}" data-id="${id}" ${t.inv ? `style="--gc:${t.grade.color};border-color:${id === tool ? '' : t.grade.color}"` : ''}>
+      <span class="key">${i < 9 ? i + 1 : ''}</span><img src="${SPR[t.spr].url}" alt="">${t.name}
+      <span class="cost">${t.inv ? (t.grade.short || t.grade.name) + ' ×' + t.count : t.cost ? '$' + t.cost : '반값'}</span></button>`;
   }).join('') +
     `<button class="tool" id="rotBtn"><span class="key">R</span><img src="${SPR.arrow.url}" style="transform:rotate(${placeDir * 45}deg)" alt="">방향<span class="cost">돌리기</span></button>`;
   document.querySelectorAll('#toolRow .tool[data-id]').forEach(el => el.onclick = () => selectTool(el.dataset.id));
   $('rotBtn').onclick = rotateDir;
   const def = toolDef(tool);
   let hint = def.hint;
-  if (ROTATABLE.has(def.id.startsWith('src_') ? 'src' : def.id)) hint += ` · 방향: ${DIR_NAMES[placeDir]}`;
+  if (ROTATABLE.has(def.inv || def.id.startsWith('src_') ? 'src' : def.id)) hint += ` · 방향: ${DIR_NAMES[placeDir]}`;
   if (TABS[tab].extra) hint = TABS[tab].extra + ' · ' + hint;
   $('hint').textContent = hint;
   requestAnimationFrame(layoutHud);
   if (mode === 'walk') setMode('walk');
 }
-function setTab(i) { tab = i; if (!TABS[tab].tools.includes(tool)) tool = TABS[tab].tools[0]; renderTools(); }
+function setTab(i) { tab = i; if (!tabTools(tab).includes(tool)) tool = tabTools(tab)[0]; renderTools(); }
 function selectTool(id) { const t = toolDef(id); if (!t || isLocked(t)) return; tool = id; renderTools(); }
 function rotateDir() { placeDir = (placeDir + (tool === 'conv' ? 2 - placeDir % 2 : 1)) % 8; renderTools(); }
 
@@ -1756,7 +1797,7 @@ function refreshUI() {
 function buyUp(u) {
   const c = upCost(u);
   if (S.up[u.id] >= u.max || S.money < c) return;
-  S.money -= c; S.up[u.id]++;
+  S.money -= c; S.up[u.id]++; fxEvent('upgrade', u.id);
   sfx('buy');
   if (u.id === 'metal') { banner('로봇 연구 완료! 금속 상자가 열렸어요'); renderTools(); }
   else if (u.id === 'comb') { banner('합성 연구 완료! 합성 기계가 열렸어요'); renderTools(); }
@@ -1767,7 +1808,58 @@ function buyUp(u) {
 function buildHelp() {
   const img = n => `<img src="${SPR[n].url}" alt="">`;
   const row = (m, toy, gift) => `<div class="recipe">${img(m)} → ${img('hammer')} → ${img(toy)} → ${img('wrap')} → ${img(gift)} → ${img('paint')} → ${img('giftGold')} → ${img('sleigh')}</div>`;
-  $('helpRecipes').innerHTML = row('log', 'train', 'giftTrain') + row('yarn', 'bear', 'giftBear') + row('bolt', 'robot', 'giftRobot');
+  $('helpRecipes').innerHTML = row('log', 'train', 'giftTrain');
+  const step = (n, i, t, d) => `<div class="hstep"><span class="no">${n}</span>${img(i)}<b>${t}</b><small>${d}</small></div>`;
+  const card = (i, t, d) => `<div class="hcard">${img(i)}<div><b>${t}</b><br>${d}</div></div>`;
+  const key = (k, d) => `<div class="hk"><span>${d}</span><kbd>${k}</kbd></div>`;
+  const PAGES = [
+    ['공장 만들기', `<p class="hsec">선물 공장은 이렇게 만들어요</p><div class="hsteps">
+        ${step(1, 'log', '나무 상자', '노란 화살표 쪽으로 나무가 나와요')}
+        ${step(2, 'hammer', '장난감 기계', '화살표 앞 칸에 놓으면 장난감이 돼요')}
+        ${step(3, 'belt', '레일', '드래그해서 쭉! 꺾으면 곡선 레일')}
+        ${step(4, 'wrap', '포장 기계', '레일 위에 놓으면 선물로 포장')}
+        ${step(5, 'sleigh', '썰매', '선물이 닿으면 팔려서 돈이 돼요')}</div>
+      <p class="hsec">선물 값 올리기</p><div class="hcards">
+        ${card('wrap', '여러 겹 포장', '포장 기계를 여러 번 지나가면 한 겹마다 +50% (최대 5겹)')}
+        ${card('paint', '페인트 기계', '레일 위에 놓으면 선물이 금색! 값 2배')}
+        ${card('bonusBox', '보너스 상자', '선물 10개가 들어갈 때마다 보너스 돈')}
+        ${card('coin', '업그레이드 (U)', '레일 속도 · 재료 생산 · 기계 속도 · 선물 가격 · 공장 넓히기')}</div>`],
+    ['조작법', `<div class="hkeys"><div><p class="hsec">설치 모드</p>
+        ${key('클릭', '설치하기')}${key('드래그', '레일 길게 깔기')}${key('R', '마우스 올린 물건 돌리기')}${key('R (빈 칸)', '설치 방향 바꾸기')}
+        ${key('우클릭', '철거 (반값 돌려받기)')}${key('1 ~ 9', '도구 고르기')}${key('Tab', '도구 탭 바꾸기')}</div>
+      <div><p class="hsec">돌아다니기 모드 (F)</p>
+        ${key('W A S D', '산타 이동')}${key('스페이스', '점프 (레일 · 울타리 넘기)')}${key('E', '물건 들기 / 놓기 · 오락실')}
+        ${key('Shift', '대시')}${key('G', '자석 주머니 켜기 / 끄기')}${key('R', '엘프 응원 (10초 기계 2배)')}</div>
+      <div><p class="hsec">창 열기</p>
+        ${key('H', '만드는 법')}${key('U', '업그레이드')}${key('Q', '퀘스트 · 출석 · 업적')}${key('P', '재료 뽑기')}${key('J', '장난감 도감')}${key('O', '설정 · 저장 코드')}</div>
+      <div><p class="hsec">소리</p>${key('B', '배경음악 켜기 / 끄기')}${key('M', '효과음 켜기 / 끄기')}</div></div>`],
+    ['재료와 장난감', `<p class="hsec">재료 얻기</p><div class="hcards">
+        ${card('log', '나무 상자', '상점(공장 탭)에서 살 수 있는 유일한 재료')}
+        ${card('ticket', '재료 뽑기 (P)', '나머지 49종은 뽑기로! 뽑은 재료는 <b>내 재료</b> 탭에서 놓아요')}</div>
+      <p class="hsec">재료 등급 (높을수록 장난감이 비싸요)</p><div class="hgrades">${gachaGradeChips()}</div>
+      <p class="hsec">알아 두면 좋은 것</p><div class="hcards">
+        ${card('yarn', '털실 · 금속', '털실은 한 번에 2개씩, 금속은 느리지만 로봇이 비싸요')}
+        ${card('train', '팔 때 효과', '기차 = 레일 부스트 · 곰인형 = 연속 콤보 · 로봇 = 기계 파워')}
+        ${card('comb', '합성 기계', '합성 연구($600) 후 장난감 2개나 나무·털실·금속 중 2개를 넣으면 비밀 장난감!')}
+        ${card('hammer', '여러 상자 연결', '기계 하나에 상자를 여러 개 붙이면 설치한 순서대로 돌아가며 들어가요')}</div>`],
+    ['더 벌기', `<div class="hcards">
+        ${card('sleigh', '이브 미션', '왼쪽 위에 미션이 뜨면 3분 안에 선물을 모아 산타를 출발시켜요')}
+        ${card('coin', '퀘스트 (Q)', '출석 보상 · 일일 퀘스트 · 주간 퀘스트 · 업적')}
+        ${card('house', '엘프 집', '엘프가 트리를 베어 나무 상자에 넣어 줘요. 일할수록 레벨업!')}
+        ${card('elf', '오락실', '공장 오른쪽 건물. 미니게임 점수 등급만큼 돈을 받아요')}
+        ${card('deer', '루돌프', '하늘을 날아가는 루돌프를 클릭하면 보너스!')}
+        ${card('santa', '산타 능력', '돌아다니기 모드에서 대시 · 자석 주머니 · 엘프 응원')}
+        ${card('bonusBox', '선물 도둑 고블린', '레일 위 선물을 훔쳐 달아나요! 산타로 부딪히면 되찾고 보너스 (클릭해도 쫓아낼 수 있어요)')}
+        ${card('giftStar', '크리스마스 이벤트', '12월 24~25일: 선물 값 2배 · 신화 특별 픽업 · 출석 보상 2배 · 눈 폭풍')}
+        ${card('giftGold', '칭호', '업적을 깨면 칭호가 생겨요. 퀘스트(Q) → 칭호 탭에서 골라 달아요')}</div>`],
+  ];
+  let hp = 0;
+  const showHelp = () => {
+    $('hTabs').innerHTML = PAGES.map((p, i) => `<button class="tab ${i === hp ? 'sel' : ''}" data-hp="${i}">${p[0]}</button>`).join('');
+    $('hBody').innerHTML = PAGES[hp][1];
+    $('hTabs').querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { hp = +b.dataset.hp; showHelp(); });
+  };
+  showHelp();
   $('startArt').innerHTML = ['giftBear', 'tree', 'sleigh', 'tree', 'giftTrain'].map(img).join('');
   $('icCoin').src = SPR.coin.url; $('icGift').src = SPR.giftBear.url;
 }
@@ -1808,7 +1900,9 @@ function tileAt(e) { const w = screenToWorld(e.clientX, e.clientY); return { x: 
 
 function startGame(fromSave) {
   initAudio(); startMusic();
-  S = (fromSave && loadSave()) || newState();
+  const loaded = fromSave && loadSave();
+  S = loaded || newState();
+  fxEvent('start', { fresh: !loaded });
   S.running = true;
   recount();
   parts = []; floats = []; deer = null;
@@ -1825,6 +1919,7 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   if (!S.running) return;
   if (e.button === 0 && hitDeer(e.clientX, e.clientY)) { catchDeer(); return; }
+  if (e.button === 0 && xClick(e)) return;   // 고블린 클릭
   const t0 = tileAt(e);
   if (e.button === 0 && inArcade(t0.x, t0.y)) { openArcade(); return; }
   if (mode === 'walk') return;
@@ -1836,9 +1931,7 @@ cv.addEventListener('pointerdown', e => {
   drag = { mode:'build', last:t, pendingRot:null };
   const b = getB(t.x, t.y);
   if (toolDef(tool).zone === 'rail') { placeOver(t.x, t.y, tool); return; }
-  if (b) {
-    drag.pendingRot = t;
-  } else place(t.x, t.y, placeDir);
+  if (!b) place(t.x, t.y, placeDir);   // 놓인 것 돌리기는 R 키로 해요
 });
 cv.addEventListener('pointermove', e => {
   hover = tileAt(e);
@@ -1864,11 +1957,6 @@ cv.addEventListener('pointermove', e => {
   drag.last = last;
 });
 cv.addEventListener('pointerup', () => {
-  if (drag && drag.pendingRot) {
-    const b = getB(drag.pendingRot.x, drag.pendingRot.y);
-    if (b && b.type === 'conv') { b.dir = (b.dir + 2) % 8; sfx('place'); }
-    else if (b && ROTATABLE.has(b.type)) { b.dir = (b.dir + 1) % 8; sfx('place'); }
-  }
   drag = null;
 });
 cv.addEventListener('pointerleave', () => { hover = null; });
@@ -1877,6 +1965,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (!S.running) return;
   if (mgHandleKey(e, true)) return;
+  if (fxKey(k)) { if (k === 'q' || k === 'r' || k === 'g') keys[k] = false; return; }
   keys[k] = true;
   if (k === 'f') { setMode(mode === 'walk' ? 'build' : 'walk'); return; }
   if (mode === 'walk') {
@@ -1891,14 +1980,21 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (k === 'tab') { e.preventDefault(); setTab((tab + 1) % TABS.length); }
-  else if (k === 'r') rotateDir();
+  else if (k === 'r') {
+    // 마우스가 놓인 물건 위에 있으면 그걸 돌리고, 빈 칸이면 설치 방향을 돌려요
+    const b = hover && getB(hover.x, hover.y);
+    if (b && (b.type === 'conv' || ROTATABLE.has(b.type))) {
+      b.dir = (b.dir + (b.type === 'conv' ? 2 : 1)) % 8; sfx('place');
+      const [cx, cy] = tc(hover.x, hover.y); burst(cx, cy, '#ffd166', 4);
+    } else rotateDir();
+  }
   else if (k === 'h') toggle('helpModal');
   else if (k === 'u') toggle('upPanel');
   else if (k === 'j') toggle('bookModal');
   else if (k === 'm') toggleSfx();
   else if (k === 'b') toggleMusic();
   else if (k === 'escape') ['helpModal', 'upPanel', 'bookModal'].forEach(id => $(id).classList.add('hidden'));
-  else if (k >= '1' && k <= '9') { const id = TABS[tab].tools[+k - 1]; if (id) selectTool(id); }
+  else if (k >= '1' && k <= '9') { const id = tabTools(tab)[+k - 1]; if (id) selectTool(id); }
 });
 
 document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; mgHandleKey(e, false); });
@@ -1921,10 +2017,18 @@ $('confirmYes').onclick = () => {
   banner('새 공장을 시작해요!');
 };
 $('contBtn').onclick = () => startGame(true);
-$('newBtn').onclick = () => startGame(false);
-if (hasSave()) $('contBtn').classList.remove('hidden');
+// 저장이 있으면 '새로 시작'은 한 번 더 물어봐요 (실수로 덮어쓰지 않게)
+$('newBtn').onclick = () => { if (hasSave()) $('confirmModal').classList.remove('hidden'); else startGame(false); };
+if (hasSave()) {
+  $('contBtn').classList.remove('hidden');
+  $('newBtn').classList.add('gray');
+  $('newBtn').style.fontSize = '14px'; $('newBtn').style.padding = '8px 18px';
+  $('contBtn').style.fontSize = '22px'; $('contBtn').style.padding = '14px 44px';
+  $('contBtn').textContent = '이어하기 (저장된 공장)';
+}
 window.addEventListener('resize', resize);
 window.addEventListener('beforeunload', save);
+window.addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 // ================= 게임 루프 =================
@@ -1936,6 +2040,7 @@ function loop(now) {
   update(dt, now);
   draw(now);
   mgFrame(dt);
+  fxFrame(dt);
   if ((uiTimer -= dt) <= 0) { uiTimer = .2; refreshUI(); }
   if ((saveTimer -= dt) <= 0) { saveTimer = 5; save(); }
   requestAnimationFrame(loop);

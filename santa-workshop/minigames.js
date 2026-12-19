@@ -771,6 +771,7 @@ function finish(c) {
   c.newBest = sc > (m.best[d.id] || 0);
   if (c.newBest) m.best[d.id] = sc;
   m.cd[d.id] = Date.now() + COOLDOWN * 1000;
+  if (window.fxEvent) fxEvent('minigame', { id: d.id, grade: c.grade });
   save();
   if (c.grade === 'S' || c.grade === 'A') sfx('discover'); else sfx('buy');
 }
@@ -828,7 +829,7 @@ function frame(dt) {
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.imageSmoothingEnabled = false;
   g.save();
-  if (c.shake) g.translate(rnd(-c.shake, c.shake), rnd(-c.shake, c.shake));
+  if (c.shake && !window.xNoShake) g.translate(rnd(-c.shake, c.shake), rnd(-c.shake, c.shake));
   c.def.draw(c);
   for (const p of c.parts) { g.globalAlpha = Math.max(0, p.life / p.max); rect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, p.color); }
   g.globalAlpha = 1;
