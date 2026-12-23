@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>크리스마스 공장 타이쿤</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
@@ -179,6 +179,7 @@ img{image-rendering:pixelated}
 <script src="features.js"></script>
 <script src="gacha.js"></script>
 <script src="extras.js"></script>
+<script src="mobile.js"></script>
 <script>
 // ================= 픽셀 아트 (SVG) =================
 const K = '#1b1424';
@@ -1837,7 +1838,7 @@ function buildHelp() {
         ${card('bonusBox', '보너스 상자', '선물 10개가 들어갈 때마다 보너스 돈')}
         ${card('coin', '업그레이드 (U)', '레일 속도 · 재료 생산 · 기계 속도 · 선물 가격 · 공장 넓히기')}</div>`],
     ['조작법', `<div class="hkeys"><div><p class="hsec">설치 모드</p>
-        ${key('클릭', '설치하기')}${key('드래그', '레일 길게 깔기')}${key('R', '마우스 올린 물건 돌리기')}${key('R (빈 칸)', '설치 방향 바꾸기')}
+        ${key('클릭', '설치하기')}${key('드래그', '레일 길게 깔기')}${key('놓인 것 클릭 · R', '물건 돌리기')}${key('R (빈 칸)', '설치 방향 바꾸기')}
         ${key('우클릭', '철거 (반값 돌려받기)')}${key('1 ~ 9', '도구 고르기')}${key('Tab', '도구 탭 바꾸기')}</div>
       <div><p class="hsec">돌아다니기 모드 (F)</p>
         ${key('W A S D', '산타 이동')}${key('스페이스', '점프 (레일 · 울타리 넘기)')}${key('E', '물건 들기 / 놓기 · 오락실')}
@@ -1943,7 +1944,8 @@ cv.addEventListener('pointerdown', e => {
   drag = { mode:'build', last:t, pendingRot:null };
   const b = getB(t.x, t.y);
   if (toolDef(tool).zone === 'rail') { placeOver(t.x, t.y, tool); return; }
-  if (!b) place(t.x, t.y, placeDir);   // 놓인 것 돌리기는 R 키로 해요
+  if (b) drag.pendingRot = t;   // 놓인 물건을 클릭(탭)하면 돌아가요 · R 키로도 돼요
+  else place(t.x, t.y, placeDir);
 });
 cv.addEventListener('pointermove', e => {
   hover = tileAt(e);
@@ -1969,6 +1971,11 @@ cv.addEventListener('pointermove', e => {
   drag.last = last;
 });
 cv.addEventListener('pointerup', () => {
+  if (drag && drag.pendingRot) {
+    const b = getB(drag.pendingRot.x, drag.pendingRot.y);
+    if (b && b.type === 'conv') { b.dir = (b.dir + 2) % 8; sfx('place'); }
+    else if (b && ROTATABLE.has(b.type)) { b.dir = (b.dir + 1) % 8; sfx('place'); }
+  }
   drag = null;
 });
 cv.addEventListener('pointerleave', () => { hover = null; });

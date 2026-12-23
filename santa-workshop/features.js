@@ -422,7 +422,7 @@ function sleighTarget() {
 const TUT = [
   { text: '먼저 <b>나무 상자</b>를 골라서 공장 바닥(갈색)에 놓아 보세요.<br>상자의 노란 화살표 쪽으로 나무가 나와요.',
     target: () => toolTarget('src_wood'), done: () => anyB(b => b.type === 'src') },
-  { text: '<b>장난감 기계</b>를 골라 상자 화살표가 가리키는 칸에 놓으세요.<br>(놓인 기계에 마우스를 올리고 R 키를 누르면 방향이 돌아가요)',
+  { text: '<b>장난감 기계</b>를 골라 상자 화살표가 가리키는 칸에 놓으세요.<br>(놓인 기계를 클릭(탭)하거나, 마우스를 올리고 R 키를 누르면 방향이 돌아가요)',
     target: () => toolTarget('toy'),
     done: () => anyB((b, x, y) => b.type === 'toy' && DIRS.some(d => { const n = getB(x - d[0], y - d[1]); return n && n.type === 'src' && feeds(x - d[0], y - d[1], x, y); })) },
   { text: '<b>레일</b>을 골라 장난감 기계 앞에서 <b>빨간 썰매</b>까지 드래그해서 이어 주세요.<br>장난감이 썰매에 닿으면 팔려요!',
