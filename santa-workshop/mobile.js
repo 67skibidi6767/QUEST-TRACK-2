@@ -40,6 +40,13 @@ body.mobile .mob.on{display:flex!important}
 .mbtn.red{background:#e63946}.mbtn.green{background:#2fa860}.mbtn.blue{background:#3a86ff}.mbtn.gold{background:#e0a526}.mbtn.purple{background:#7b2cbf}
 .mbtn.cd{filter:grayscale(.8) brightness(.7)}
 #mgMobPad{position:fixed;right:22px;bottom:22px;z-index:21;gap:12px}
+#buildPad{position:fixed;right:14px;bottom:14px;z-index:4;flex-direction:column;gap:10px;align-items:center}
+#buildPad .mbtn{width:68px;height:68px;font-size:13px}
+#buildPad .mbtn.sel{box-shadow:0 0 0 4px #ffd166,0 5px 0 #0008}
+#modeBack{position:fixed;left:22px;bottom:178px;z-index:4}
+#modeBack .mbtn{width:64px;height:64px;font-size:12px}
+body.mobile.building #toolbar{max-width:calc(100vw - 190px)}
+body.mobile.building #toolRow{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
 #mgMobExit{position:fixed;left:16px;top:16px;z-index:21}
 #mgMobExit button{font-family:inherit;font-weight:900;font-size:15px;padding:8px 16px;background:#4a3d6b;color:#fff;border:3px solid ${INK};border-radius:4px}
 body.mobile .hbtn kbd,body.mobile .tool .key{display:none}
@@ -60,6 +67,12 @@ dom.innerHTML = `
   </div>
 </div></div>
 <div id="joy" class="mob"><div id="joyKnob"></div></div>
+<div id="buildPad" class="mob">
+  <button class="mbtn red big" data-b="walk">산타<small>걷기</small></button>
+  <button class="mbtn gold" data-b="rot">방향<small>돌리기</small></button>
+  <button class="mbtn purple" data-b="del">철거</button>
+</div>
+<div id="modeBack" class="mob"><button class="mbtn green" data-b="build">설치<small>모드</small></button></div>
 <div id="actPad" class="mob">
   <div class="row"><button class="mbtn purple" data-act="cheer">응원<small>엘프</small></button><button class="mbtn blue" data-act="magnet">자석</button><button class="mbtn gold" data-act="dash">대시</button></div>
   <div class="row"><button class="mbtn green big" data-act="act">들기<small>놓기</small></button><button class="mbtn red big" data-act="jump">점프</button></div>
@@ -76,6 +89,7 @@ function setDevice(d) {
   try { localStorage.setItem(DEV_KEY, d); } catch (e) {}
   document.body.classList.toggle('mobile', d === 'mobile');
   $('devScreen').classList.add('hidden');
+  if (d === 'mobile' && typeof S !== 'undefined' && S && S.running) banner('오른쪽 아래 빨간 "산타 걷기" 버튼으로 돌아다녀요!', true);
   const r = $('devRowVal'); if (r) r.textContent = d === 'mobile' ? '모바일 · 태블릿' : 'PC';
 }
 $('devScreen').addEventListener('click', e => { const b = e.target.closest('[data-dev]'); if (b) setDevice(b.dataset.dev); });
@@ -132,6 +146,23 @@ document.querySelectorAll('#actPad [data-act]').forEach(b => {
 });
 
 // ---------------------------------------------------------------------
+// 설치 모드 버튼 (산타 걷기 · 방향 돌리기 · 철거) / 설치 모드로 돌아가기
+// ---------------------------------------------------------------------
+let lastTool = 'conv';
+document.querySelectorAll('[data-b]').forEach(b => b.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!S.running) return;
+  const k = b.dataset.b;
+  if (k === 'walk') setMode('walk');
+  else if (k === 'build') setMode('build');
+  else if (k === 'rot') mobileRotate();   // 선택한 물건이 있으면 그걸 돌려요
+  else if (k === 'del') {
+    if (tool === 'del') selectTool(lastTool);
+    else { lastTool = tool; if (!tabTools(tab).includes('del')) setTab(0); selectTool('del'); }
+  }
+}));
+
+// ---------------------------------------------------------------------
 // 미니게임 버튼 (숨기·숙이기 / 나가기)
 // ---------------------------------------------------------------------
 const fire = (key, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key }));
@@ -141,18 +172,108 @@ duck.addEventListener('pointerdown', e => { e.preventDefault(); duck.classList.a
 $('mgExit').onclick = () => fire('Escape', true);
 
 // ---------------------------------------------------------------------
+// 접었다 펴기: 상단 메뉴 · 도구창 · 왼쪽 알림 (PC · 모바일 모두, 브라우저에 기억)
+// ---------------------------------------------------------------------
+const FOLD_KEY = 'santaFactory_fold';
+let fold = { menu: false, tb: false, ev: false };
+try { Object.assign(fold, JSON.parse(localStorage.getItem(FOLD_KEY)) || {}); } catch (e) {}
+const fs = document.createElement('style');
+fs.textContent = `
+.fold{font-family:inherit;font-weight:900;font-size:12px;cursor:pointer;color:var(--ink);background:#ffd166;border:3px solid ${INK};border-radius:4px;padding:3px 8px;white-space:nowrap}
+#menuTgl{align-self:flex-start}
+#tbTgl{position:absolute;top:-16px;right:10px;z-index:2;box-shadow:0 3px 0 #0008}
+#evTgl{margin-left:2px}
+body.hideMenu #hudTR>:not(#menuTgl){display:none!important}
+#fxToast:not(.show){visibility:hidden;transition:transform .35s,visibility 0s .35s}
+body.hideTB #tabs,body.hideTB #toolRow,body.hideTB #hint{display:none!important}
+body.hideTB #toolbar{padding:12px 60px 4px}
+body.hideEv #fxMission,body.hideEv #xmasTag{display:none!important}
+/* 모바일: 화면을 덜 가리게 작게 */
+body.mobile #hudTL{font-size:12px;padding:3px 8px;gap:8px;top:6px;left:6px}
+body.mobile #hudTL img{width:16px;height:16px}
+body.mobile #hudTL .rate,body.mobile #saveInd{display:none}
+body.mobile #hudTR{top:6px;right:6px;gap:4px}
+body.mobile .hbtn{padding:4px 7px!important;font-size:11px!important;border-width:2px;box-shadow:0 0 0 1px #5b4691,0 2px 0 1px #0008}
+body.mobile #toolbar{padding:4px 6px 5px;bottom:4px}
+body.mobile #tabs{margin-bottom:3px}
+body.mobile .tab{font-size:11px;padding:2px 8px}
+body.mobile .tool{min-width:48px!important;font-size:9px;padding:2px 3px 1px}
+body.mobile .tool img{width:20px;height:20px}
+body.mobile #hint{font-size:10px;padding:3px 8px}
+body.mobile #fxMission{top:38px;left:6px;font-size:11px;padding:2px 8px;gap:6px}
+body.mobile #fxMission img{width:18px;height:18px}
+body.mobile #fxMission .mbar{width:70px}
+body.mobile #xmasTag{top:70px;left:6px;font-size:10px;padding:2px 8px}
+body.mobile #xmasTag img{width:16px;height:16px}
+body.mobile #fxTut{width:min(300px,calc(100vw - 20px));font-size:12px;padding:8px 12px;line-height:1.45}
+body.mobile #fxTut .btn{padding:3px 10px;font-size:11px;margin-top:4px}
+body.mobile #banner{font-size:12px;padding:5px 12px;top:40px;white-space:normal;max-width:70vw;text-align:center}
+body.mobile #fxToast{top:40px;font-size:11px;padding:6px 8px;max-width:230px}
+body.mobile #fxToast img{width:26px;height:26px}
+body.mobile .fold{font-size:10px;padding:2px 6px}
+body.mobile #tbTgl{top:-13px}
+body.mobile #buildPad .mbtn{width:56px;height:56px;font-size:11px}
+body.mobile #buildPad .mbtn.big{width:64px;height:64px}
+body.mobile .mbtn{width:62px;height:62px;font-size:13px}
+body.mobile .mbtn.big{width:76px;height:76px;font-size:15px}
+body.mobile #joy{width:118px;height:118px}
+body.mobile #joyKnob{width:52px;height:52px}
+body.mobile #modeBack{bottom:150px}`;
+document.head.appendChild(fs);
+const mk = (id, parent, first) => { const b = document.createElement('button'); b.id = id; b.className = 'fold'; first ? parent.insertBefore(b, parent.firstChild) : parent.appendChild(b); return b; };
+const menuTgl = mk('menuTgl', $('hudTR'));
+const tbTgl = mk('tbTgl', $('toolbar'), true);
+const evTgl = mk('evTgl', $('hudTL'));
+function applyFold() {
+  document.body.classList.toggle('hideMenu', fold.menu);
+  document.body.classList.toggle('hideTB', fold.tb);
+  document.body.classList.toggle('hideEv', fold.ev);
+  menuTgl.textContent = fold.menu ? '메뉴 ▼' : '메뉴 접기 ▲';
+  tbTgl.textContent = fold.tb ? '도구창 열기 ▲' : '도구창 접기 ▼';
+  evTgl.textContent = fold.ev ? '알림 ▼' : '알림 접기 ▲';
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(fold)); } catch (e) {}
+  if (typeof layoutHud === 'function') requestAnimationFrame(() => { try { layoutHud(); } catch (e) {} });
+}
+menuTgl.onclick = () => { fold.menu = !fold.menu; applyFold(); };
+tbTgl.onclick = () => { fold.tb = !fold.tb; applyFold(); };
+evTgl.onclick = () => { fold.ev = !fold.ev; applyFold(); };
+applyFold();
+window.xUnfoldAll = () => { fold = { menu: false, tb: false, ev: false }; applyFold(); };
+
+// '튜토리얼 다시 보기' 버튼 (만드는 법 · 설정)
+const replay = () => { if (window.fxStartTutorial) fxStartTutorial(); };
+const hb = document.createElement('button');
+hb.className = 'btn alt'; hb.textContent = '튜토리얼 다시 보기'; hb.onclick = replay;
+$('helpClose').parentNode.insertBefore(hb, $('helpClose'));
+const sm = $('setModal') && $('setModal').querySelector('.modal');
+if (sm) {
+  const w = document.createElement('div');
+  w.innerHTML = `<div class="ssec">도움말</div><div class="srow"><span>모든 기능을 다시 알려 줘요</span><button class="btn alt" id="tutReplay" style="margin:0;padding:6px 14px;font-size:14px">튜토리얼 다시 보기</button></div>`;
+  const first = sm.querySelector('.ssec');
+  while (w.firstElementChild) sm.insertBefore(w.firstElementChild, first);
+  $('tutReplay').onclick = replay;
+}
+
+// ---------------------------------------------------------------------
 // 언제 어떤 버튼을 보여 줄지
 // ---------------------------------------------------------------------
 const anyModal = () => [...document.querySelectorAll('.overlay')].some(o => !o.classList.contains('hidden')) ||
   ($('gachaModal') && !$('gachaModal').classList.contains('hidden')) || ($('gAd') && !$('gAd').classList.contains('hidden'));
+let told = false;
 setInterval(() => {
   const mob = device === 'mobile', run = typeof S !== 'undefined' && S && S.running;
+  if (mob && run && !told && !anyModal()) { told = true; setTimeout(() => banner('모바일: 오른쪽 아래 빨간 "산타 걷기" 버튼을 누르면 돌아다녀요!', true), 1500); }
   const mgOpen = $('mgOverlay') && !$('mgOverlay').classList.contains('hidden');
   const cur = mgOpen && window.mgCurrent ? mgCurrent() : null;
   const walk = run && typeof mode !== 'undefined' && mode === 'walk' && !mgOpen && !anyModal();
   document.body.classList.toggle('walking', !!walk);
   joy.classList.toggle('on', mob && walk);
   $('actPad').classList.toggle('on', mob && walk);
+  $('modeBack').classList.toggle('on', mob && walk);
+  const build = run && typeof mode !== 'undefined' && mode === 'build' && !mgOpen && !anyModal();
+  document.body.classList.toggle('building', !!(mob && build));
+  $('buildPad').classList.toggle('on', mob && build);
+  if (mob && build) { const d = document.querySelector('#buildPad [data-b="del"]'); d.classList.toggle('sel', tool === 'del'); d.innerHTML = tool === 'del' ? '철거<small>끄기</small>' : '철거'; }
   if (!(mob && walk) && joyId === null && (keys.a || keys.d || keys.w || keys.s) && mob) joyEnd();
   $('mgMobExit').classList.toggle('on', mob && mgOpen);
   $('mgMobPad').classList.toggle('on', mob && mgOpen && cur && cur.st === 'play' && (cur.def.id === 'snowfight' || cur.def.id === 'runner'));

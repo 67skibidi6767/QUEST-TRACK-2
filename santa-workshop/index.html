@@ -1597,8 +1597,9 @@ function draw(now) {
   fxDrawWorld(ts);
 
   // 미리보기
-  if (mode !== 'walk' && hover && S.running && !drag && inWorld(hover.x, hover.y)) {
-    const { x, y } = hover, b = getB(x, y), def = toolDef(tool);
+  const hv = isMobile() ? mSel : hover;
+  if (mode !== 'walk' && hv && S.running && !(drag && !drag.tap) && inWorld(hv.x, hv.y)) {
+    const { x, y } = hv, b = getB(x, y), def = toolDef(tool);
     let color = '#ffffffaa';
     if (tool === 'del') color = '#ff4d6d';
     else if (treeAt(x, y)) color = '#ff4d6d';
@@ -1612,6 +1613,17 @@ function draw(now) {
       color = placeCheck(def, x, y) === null && S.money >= def.cost && !isLocked(def) ? '#ffd166' : '#ff4d6d';
     }
     ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
+    if (isMobile()) {
+      // 선택한 칸 안내
+      if (Math.sin(ts * 8) > 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x * T - 2, y * T - 2, T + 4, T + 4); }
+      const msg = b && def.zone !== 'rail' ? (tool === 'del' ? '' : '돌리기 버튼으로 돌려요') : '한 번 더 탭하면 설치';
+      if (msg) {
+        const fs = Math.round(Math.max(12, 14 / cam.z));   // 휴대폰에서도 읽히게 화면 크기에 맞춰요
+        ctx.font = fs + 'px "Tiny5","Galmuri11",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = fs / 3; ctx.strokeStyle = K; ctx.strokeText(msg, x * T + T / 2, y * T - fs);
+        ctx.fillStyle = '#ffd166'; ctx.fillText(msg, x * T + T / 2, y * T - fs);
+      }
+    }
   }
   // 효과
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
@@ -1640,6 +1652,16 @@ function draw(now) {
 
 // ================= 화면(UI) =================
 let tool = 'conv', tab = 0, placeDir = 0, hover = null, drag = null;
+let mSel = null;   // 모바일에서 선택한 칸
+const isMobile = () => window.xDevice && xDevice() === 'mobile';
+// 모바일 '방향 돌리기' 버튼: 선택한 물건이 있으면 그걸 돌리고, 없으면 설치 방향을 돌려요
+window.mobileRotate = () => {
+  const b = mSel && getB(mSel.x, mSel.y);
+  if (b && (b.type === 'conv' || ROTATABLE.has(b.type))) {
+    b.dir = (b.dir + (b.type === 'conv' ? 2 : 1)) % 8; sfx('place');
+    const [cx, cy] = tc(mSel.x, mSel.y); burst(cx, cy, '#ffd166', 5);
+  } else rotateDir();
+};
 
 // ================= 산타 (돌아다니기 모드) =================
 let mode = 'build';
@@ -1938,11 +1960,13 @@ cv.addEventListener('pointerdown', e => {
   if (mode === 'walk') return;
   const t = tileAt(e);
   if (!inWorld(t.x, t.y)) return;
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   if (e.button === 2 || tool === 'del') { drag = { mode:'del', last:t }; removeAt(t.x, t.y); return; }
   if (e.button !== 0) return;
   drag = { mode:'build', last:t, pendingRot:null };
   const b = getB(t.x, t.y);
+  // 모바일: 한 번 탭 = 선택, 같은 칸을 한 번 더 탭 = 설치 (탭에서 손을 뗄 때 정해요)
+  if (isMobile()) { drag.tap = t; return; }
   if (toolDef(tool).zone === 'rail') { placeOver(t.x, t.y, tool); return; }
   if (b) drag.pendingRot = t;   // 놓인 물건을 클릭(탭)하면 돌아가요 · R 키로도 돼요
   else place(t.x, t.y, placeDir);
@@ -1961,6 +1985,7 @@ cv.addEventListener('pointermove', e => {
     else if (toolDef(tool).zone === 'rail') { const b = getB(step.x, step.y); if (b && b.type === 'conv' && !b.over) placeOver(step.x, step.y, tool); }
     else if (tool === 'conv') {
       const dir = DIRS.findIndex(d => d[0] === step.x - last.x && d[1] === step.y - last.y);
+      if (drag.tap) { if (!getB(last.x, last.y)) place(last.x, last.y, dir); drag.tap = null; mSel = null; }
       const lb = getB(last.x, last.y);
       if (lb && lb.type === 'conv') lb.dir = dir;
       if (placeDir !== dir) { placeDir = dir; renderTools(); }
@@ -1971,6 +1996,12 @@ cv.addEventListener('pointermove', e => {
   drag.last = last;
 });
 cv.addEventListener('pointerup', () => {
+  if (drag && drag.tap) {
+    const t = drag.tap, b = getB(t.x, t.y), def = toolDef(tool), same = mSel && mSel.x === t.x && mSel.y === t.y;
+    if (same && def.zone === 'rail') { placeOver(t.x, t.y, tool); mSel = null; }
+    else if (same && !b) { place(t.x, t.y, placeDir); mSel = getB(t.x, t.y) ? null : mSel; }
+    else { mSel = { x: t.x, y: t.y }; sfx('process'); }
+  }
   if (drag && drag.pendingRot) {
     const b = getB(drag.pendingRot.x, drag.pendingRot.y);
     if (b && b.type === 'conv') { b.dir = (b.dir + 2) % 8; sfx('place'); }

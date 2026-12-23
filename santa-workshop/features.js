@@ -65,10 +65,14 @@ style.textContent = `
 #fxToast.show{transform:none}
 #fxToast img{width:42px;height:42px}
 #fxToast b{color:var(--gold);display:block}
-#fxTut{position:fixed;left:12px;top:70px;padding:12px 16px;width:min(330px,calc(100vw - 24px));z-index:4;text-align:left;font-size:15px;line-height:1.55}
+#fxTut{position:fixed;left:12px;top:70px;padding:14px 18px;width:min(400px,calc(100vw - 24px));z-index:31;text-align:left;font-size:15px;line-height:1.6;box-shadow:0 0 0 3px #ffd166,0 8px 0 3px #0008}
+#fxTut .tbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+#tutHole{position:fixed;z-index:30;pointer-events:none;border-radius:8px;box-shadow:0 0 0 200vmax rgba(5,8,24,.66);outline:3px solid #ffd166;outline-offset:2px;animation:holeP 1s ease-in-out infinite}
+#tutHole.nohole{outline:none;animation:none}
+@keyframes holeP{50%{outline-color:#fff;outline-offset:5px}}
 #fxTut .tstep{color:var(--gold);font-size:13px;margin-bottom:4px}
-#fxTut .btn{padding:6px 14px;font-size:13px;margin-top:8px}
-#fxArrow{position:fixed;width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-top:24px solid var(--gold);filter:drop-shadow(0 4px 0 #1b1424);z-index:4;pointer-events:none;animation:fxBob .5s infinite alternate}
+#fxTut .btn{padding:6px 14px;font-size:13px;margin:0}
+#fxArrow{position:fixed;width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-top:24px solid var(--gold);filter:drop-shadow(0 4px 0 #1b1424);z-index:31;pointer-events:none;animation:fxBob .5s infinite alternate}
 @keyframes fxBob{to{margin-top:-12px}}
 #startFx{display:block;margin:-6px auto 4px;width:380px;max-width:100%;height:96px;image-rendering:pixelated}
 #startScreen h1{animation:fxTitle 2.4s ease-in-out infinite}
@@ -106,6 +110,7 @@ dom.innerHTML = `
   <button class="btn gray" id="questClose">닫기 (Q)</button>
 </div></div>
 <div id="fxToast" class="panel"></div>
+<div id="tutHole" class="hidden"></div>
 <div id="fxTut" class="panel hidden"></div>
 <div id="fxArrow" class="hidden"></div>`;
 while (dom.firstElementChild) document.body.appendChild(dom.firstElementChild);
@@ -419,47 +424,155 @@ function sleighTarget() {
   anyB((b, x, y) => { if (b.type === 'sleigh') { p = { x: (x * T + T / 2 - cam.x) * cam.z + W / 2, y: (y * T - cam.y) * cam.z + H / 2 - 4 }; return true; } });
   return p;
 }
+// ----- 스포트라이트 튜토리얼: 누를 곳만 밝고 나머지는 어둡게 -----
+const mob = () => window.xDevice && xDevice() === 'mobile';
+function elRect(el) {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+}
+const byId = id => elRect($(id));
+function toolRect(id) {
+  const btn = document.querySelector(`#toolRow .tool[data-id="${id}"]`);
+  if (btn && elRect(btn)) return elRect(btn);
+  const ti = TABS.findIndex(t => t.tools.includes(id));
+  return elRect(document.querySelectorAll('#tabs .tab')[ti]);
+}
+const tabRect = i => elRect(document.querySelectorAll('#tabs .tab')[i]);
+function worldRect(x0, y0, x1, y1) {
+  const a = { x: (x0 * T - cam.x) * cam.z + W / 2, y: (y0 * T - cam.y) * cam.z + H / 2 };
+  const b = { x: (x1 * T - cam.x) * cam.z + W / 2, y: (y1 * T - cam.y) * cam.z + H / 2 };
+  return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+}
+function findB(fn) { let r = null; anyB((b, x, y) => { if (fn(b, x, y)) { r = { b, x, y }; return true; } }); return r; }
+const sleighRect = () => { const s = findB(b => b.type === 'sleigh'); return s ? worldRect(s.x - .2, s.y - .2, s.x + 1.2, s.y + 1.2) : null; };
+const factoryRect = () => { const b = bounds(); return worldRect(b.x0, b.y0, b.x1, b.y1); };
+const fedToy = () => findB((b, x, y) => b.type === 'toy' && DIRS.some(d => { const n = getB(x - d[0], y - d[1]); return n && n.type === 'src' && feeds(x - d[0], y - d[1], x, y); }));
+const placeTip = () => mob() ? '(빈 칸을 <b>한 번 탭</b>해서 고르고, <b>한 번 더 탭</b>하면 설치돼요)' : '(원하는 칸을 <b>클릭</b>하면 설치돼요)';
+const ensureTab = i => { if (tab !== i) setTab(i); };
 const TUT = [
-  { text: '먼저 <b>나무 상자</b>를 골라서 공장 바닥(갈색)에 놓아 보세요.<br>상자의 노란 화살표 쪽으로 나무가 나와요.',
-    target: () => toolTarget('src_wood'), done: () => anyB(b => b.type === 'src') },
-  { text: '<b>장난감 기계</b>를 골라 상자 화살표가 가리키는 칸에 놓으세요.<br>(놓인 기계를 클릭(탭)하거나, 마우스를 올리고 R 키를 누르면 방향이 돌아가요)',
-    target: () => toolTarget('toy'),
-    done: () => anyB((b, x, y) => b.type === 'toy' && DIRS.some(d => { const n = getB(x - d[0], y - d[1]); return n && n.type === 'src' && feeds(x - d[0], y - d[1], x, y); })) },
-  { text: '<b>레일</b>을 골라 장난감 기계 앞에서 <b>빨간 썰매</b>까지 드래그해서 이어 주세요.<br>장난감이 썰매에 닿으면 팔려요!',
-    target: () => tool === 'conv' ? sleighTarget() : toolTarget('conv'), done: () => stat('sold') > (S.fx.tutBase.sold || 0) },
-  { text: '<b>레일 장치</b> 탭에서 <b>포장 기계</b>를 골라 레일 위에 놓아요.<br>포장된 선물은 훨씬 비싸게 팔려요!',
-    target: () => toolTarget('wrap'), done: () => anyB(b => b.type === 'conv' && b.over === 'wrap') },
-  { text: '포장된 선물이 썰매에 도착할 때까지 기다려 보세요!',
-    target: () => sleighTarget(), done: () => stat('gift') > (S.fx.tutBase.gift || 0) },
+  // ---------- 시작 ----------
+  { text: '<b>크리스마스 공장 타이쿤</b>에 온 걸 환영해요!<br>레일과 기계로 <b>자동 선물 공장</b>을 만들어 돈을 버는 게임이에요.<br>필요한 건 전부 하나씩 알려 줄게요.', next: true },
+  { text: '여기는 <b>내 정보</b>예요. 닉네임, <b>돈</b>, 판 선물 개수, 단 <b>칭호</b>가 보여요.', target: () => byId('hudTL'), next: true },
+  // ---------- 공장 만들기 (직접 해 보기) ----------
+  { text: '먼저 <b>나무 상자</b>를 골라 보세요.<br>상점에서 살 수 있는 유일한 재료 상자예요.', target: () => toolRect('src_wood'), before: () => ensureTab(0), done: () => tool === 'src_wood' || anyB(b => b.type === 'src') },
+  { text: () => '<b>갈색 공장 바닥</b>에 나무 상자를 놓아요. 노란 화살표 쪽으로 나무가 나와요.<br>' + placeTip(), target: factoryRect, done: () => anyB(b => b.type === 'src') },
+  { text: '이번엔 <b>장난감 기계</b>를 골라요. 재료가 들어가면 장난감이 나와요.', target: () => toolRect('toy'), before: () => ensureTab(0), done: () => tool === 'toy' || !!fedToy() },
+  { text: () => '상자의 <b>화살표가 가리키는 칸</b>에 장난감 기계를 놓아요.<br>' + placeTip(),
+    target: () => { const s = findB(b => b.type === 'src'); if (!s) return factoryRect(); const d = DIRS[s.b.dir]; return worldRect(s.x - .3, s.y - .3, s.x + 1.3 + Math.max(0, d[0]), s.y + 1.3 + Math.max(0, d[1])); }, done: () => !!fedToy() },
+  { text: () => mob() ? '놓인 물건은 <b>탭해서 고른 뒤</b> 오른쪽 <b>방향 돌리기</b> 버튼으로 돌려요.<br>기계와 상자는 대각선까지 8방향으로 돌아가요.' : '놓인 물건은 <b>클릭</b>하거나, 마우스를 올리고 <b>R</b> 키를 누르면 돌아가요.<br>이 버튼(R)은 다음에 놓을 방향을 바꿔요. 기계는 대각선까지 8방향!',
+    target: () => mob() ? elRect(document.querySelector('#buildPad [data-b="rot"]')) || byId('rotBtn') : byId('rotBtn'), next: true },
+  { text: '<b>레일</b>을 골라요. 물건을 옮겨 주는 컨베이어 벨트예요.', target: () => toolRect('conv'), before: () => ensureTab(0), done: () => tool === 'conv' || stat('sold') > (S.fx.tutBase.sold || 0) },
+  { text: '장난감 기계 앞에서 <b>빨간 썰매</b>까지 <b>드래그</b>해서 레일을 이어요.<br>꺾으면 곡선 레일이 돼요. 장난감이 썰매에 닿으면 팔려요!',
+    target: () => { const t = fedToy(), s = findB(b => b.type === 'sleigh'); if (!t || !s) return factoryRect(); return worldRect(Math.min(t.x, s.x) - .3, Math.min(t.y, s.y) - .3, Math.max(t.x, s.x) + 1.3, Math.max(t.y, s.y) + 1.3); },
+    done: () => stat('sold') > (S.fx.tutBase.sold || 0) },
+  { text: '<b>레일 장치</b> 탭을 눌러요. 레일 위에 얹는 장치들이 있어요.', target: () => tabRect(1), done: () => tab === 1 || anyB(b => b.over === 'wrap') },
+  { text: '<b>포장 기계</b>를 골라요. 장난감을 선물로 포장하면 훨씬 비싸요!', target: () => toolRect('wrap'), before: () => ensureTab(1), done: () => tool === 'wrap' || anyB(b => b.over === 'wrap') },
+  { text: () => '<b>레일 위</b>에 포장 기계를 놓아요.<br>' + placeTip(), target: () => { const c = findB(b => b.type === 'conv'); return c ? worldRect(c.x - 2, c.y - 1, c.x + 3, c.y + 2) : factoryRect(); }, done: () => anyB(b => b.over === 'wrap') },
+  { text: '포장된 선물이 <b>썰매</b>에 도착할 때까지 기다려요!', target: sleighRect, done: () => stat('gift') > (S.fx.tutBase.gift || 0), reward: true },
+  // ---------- 설치할 수 있는 것들 ----------
+  { text: '<b>포장 기계</b>를 여러 번 지나가면 <b>여러 겹 포장</b>! 한 겹마다 값 +50% (최대 5겹)<br><b>페인트 기계</b>는 선물을 금색으로 칠해서 값이 2배예요.', target: () => toolRect('paint'), before: () => ensureTab(1), next: true },
+  { text: '<b>보너스 상자</b>: 선물을 받아 팔고, 10개마다 받은 값의 절반을 보너스로 줘요.', target: () => toolRect('bonus'), before: () => ensureTab(1), next: true },
+  { text: '<b>합성 기계</b>: 업그레이드의 <b>합성 연구</b>($600) 후에 쓸 수 있어요.<br>장난감 2개, 또는 나무·털실·금속 중 2개를 넣으면 <b>비밀 장난감</b>이 나와요!', target: () => toolRect('comb'), before: () => ensureTab(0), next: true },
+  { text: '<b>썰매</b>를 더 놓으면 파는 곳이 늘어나요. 기계 하나에 상자를 여러 개 붙이면 <b>설치한 순서대로</b> 돌아가며 들어가요.', target: () => toolRect('sleigh'), before: () => ensureTab(0), next: true },
+  { text: '<b>엘프 집</b>: 엘프가 공장 밖 트리를 베어 가까운 <b>나무 상자</b>에 넣어 줘요.<br>일할수록 <b>레벨업</b>해서 빨라져요 (최대 Lv5).', target: () => toolRect('house'), before: () => ensureTab(0), next: true },
+  { text: () => '<b>철거</b>: 고른 뒤 물건을 누르면 지워지고 반값을 돌려받아요.' + (mob() ? '' : '<br>PC에서는 <b>우클릭</b>으로도 바로 철거해요.'), target: () => toolRect('del'), before: () => ensureTab(0), next: true },
+  { text: '<b>내 재료</b> 탭: 뽑기로 얻은 재료 상자를 여기서 꺼내 놓아요.<br>철거하면 다시 보관함으로 돌아와요.', target: () => tabRect(2), next: true },
+  { text: '도구창이 화면을 가리면 이 버튼으로 <b>접었다 펼</b> 수 있어요.', target: () => byId('tbTgl'), next: true },
+  // ---------- 위쪽 메뉴 ----------
+  { text: '<b>업그레이드</b>: 레일 속도 · 재료 생산 · 기계 속도 · 선물 가격 · <b>공장 넓히기</b> · 합성 연구', target: () => byId('upBtn'), next: true },
+  { text: '<b>재료 뽑기</b>: 재료 49종, 7등급(일반 ~ 크리스마스 기적)!<br>날마다 바뀌는 <b>오늘의 픽업</b>, 하루 한 번 <b>할인 뽑기</b>, 100번 뽑으면 전설 이상 확정이에요.', target: () => byId('gachaBtn'), next: true },
+  { text: '<b>퀘스트</b>: 매일 <b>출석 보상</b>(7일 연속이면 주차 보너스), <b>일일·주간 퀘스트</b>, <b>업적</b>, 달 수 있는 <b>칭호</b>가 있어요.<br>받을 게 있으면 빨간 점이 떠요.', target: () => byId('questBtn'), next: true },
+  { text: '<b>장난감 도감</b>: 만든 장난감과 아직 못 찾은 <b>히든 장난감 9종</b>을 볼 수 있어요.', target: () => byId('bookBtn'), next: true },
+  { text: '<b>만드는 법</b>: 조작법과 기능 설명을 언제든 다시 볼 수 있어요. 이 튜토리얼도 여기서 다시 볼 수 있어요!', target: () => byId('helpBtn'), next: true },
+  { text: '<b>음악</b>과 <b>효과음</b>을 켜고 꺼요.', target: () => { const a = byId('musicBtn'), b = byId('sfxBtn'); return a && b ? { x: a.x, y: Math.min(a.y, b.y), w: b.x + b.w - a.x, h: Math.max(a.h, b.h) } : a; }, next: true },
+  { text: '<b>설정</b>: 소리 크기, 화면 흔들림·낮밤·눈 끄기, <b>PC / 모바일</b> 바꾸기,<br>다른 컴퓨터로 옮기는 <b>저장 코드</b>, 로그아웃이 있어요.', target: () => byId('setBtn'), next: true },
+  { text: '<b>새로 시작</b>: 공장을 처음부터 다시 해요. (한 번 더 물어보니까 안심!)', target: () => byId('resetBtn'), next: true },
+  { text: '위쪽 메뉴도 <b>접었다 펼</b> 수 있어요.', target: () => byId('menuTgl'), next: true },
+  { text: '왼쪽 알림(이브 미션 · 이벤트)도 여기서 <b>접었다 펼</b> 수 있어요.', target: () => byId('evTgl'), next: true },
+  // ---------- 더 벌기 ----------
+  { text: '<b>이브 미션</b>: 2분 30초마다 왼쪽 위에 "3분 안에 선물 N개" 미션이 떠요.<br>성공하면 산타 썰매가 하늘로 날아가며 큰 보상! 실패해도 잃는 건 없어요.', next: true },
+  { text: '<b>돌아다니기 모드</b>: 산타를 직접 움직여요. 다시 누르면 설치 모드로 돌아와요.', target: () => mob() ? elRect(document.querySelector('#buildPad [data-b="walk"]')) || byId('modeBtn') : byId('modeBtn'), next: true },
+  { text: () => mob()
+      ? '돌아다니기 모드 조작: 왼쪽 <b>조이스틱</b>으로 이동, <b>점프</b>로 레일·울타리 넘기,<br><b>들기/놓기</b>로 물건 옮기기, <b>대시</b>, <b>자석</b>(근처 선물을 모아 썰매 옆에서 +20%), <b>엘프 응원</b>(10초 기계 2배)'
+      : '돌아다니기 모드 조작: <b>WASD</b> 이동 · <b>스페이스</b> 점프(레일·울타리 넘기) · <b>E</b> 들기/놓기<br><b>Shift</b> 대시 · <b>G</b> 자석 주머니(근처 선물을 모아 썰매 옆에서 +20%) · <b>R</b> 엘프 응원(10초 기계 2배)', next: true },
+  { text: '<b>오락실</b>: 산타로 걸어가서 <b>E</b>(또는 건물 클릭)! 미니게임 4종의 점수 등급만큼 돈을 받아요.', target: () => worldRect(31.6, 8.4, 34.4, 11.2), next: true },
+  { text: '<b>선물 도둑 고블린</b>이 가끔 레일 위 선물을 훔쳐 달아나요!<br>산타로 부딪히면 되찾고 보너스, 클릭하면 쫓아내요.<br>하늘을 나는 <b>루돌프</b>를 클릭해도 보너스!', next: true },
+  { text: '8분마다 <b>낮과 밤</b>이 바뀌고, <b>12월 24~25일</b>엔 크리스마스 이벤트(선물 값 2배 · 특별 픽업)가 열려요.', next: true },
+  { text: '튜토리얼 끝! 이제 공장을 크게 키워 보세요.<br>모르는 게 있으면 언제든 <b>만드는 법</b>을 열어요.', next: true, last: true },
 ];
+let tutRect = null;
+function tutEnd(skipped) {
+  const f = S.fx;
+  f.tut = -1; lastTutStep = -2;
+  $('fxTut').classList.add('hidden'); $('fxArrow').classList.add('hidden'); $('tutHole').classList.add('hidden');
+  if (!skipped && !f.tutDone) { f.tutDone = true; toast('giftGold', '튜토리얼 완료!', '퀘스트(Q)와 뽑기(P)도 해 보세요'); }
+  save();
+}
+window.fxStartTutorial = () => {
+  if (!S.running || !S.fx) return;
+  ['helpModal', 'setModal', 'questModal', 'upPanel', 'bookModal'].forEach(id => $(id) && $(id).classList.add('hidden'));
+  if (mode !== 'build') setMode('build');
+  if (window.xUnfoldAll) xUnfoldAll();
+  S.fx.tut = 0; S.fx.tutBase = { sold: stat('sold'), gift: stat('gift') }; lastTutStep = -2;
+};
+function tutAdvance() {
+  const f = S.fx, st = TUT[f.tut];
+  if (st.reward && !f.tutReward) { f.tutReward = true; give(200); banner('공장 완성! 튜토리얼 보상 +$200', true); }
+  fxSnd('claim');
+  f.tut++;
+  f.tutBase = { sold: stat('sold'), gift: stat('gift') };
+  if (f.tut >= TUT.length) tutEnd(false);
+}
 function tutUpdate() {
-  const box = $('fxTut'), arrow = $('fxArrow'), f = S.fx;
-  const active = S.running && f && f.tut >= 0 && mode === 'build' && $('startScreen').classList.contains('hidden');
-  box.classList.toggle('hidden', !active); arrow.classList.toggle('hidden', !active);
-  if (!S.running || !f || f.tut < 0) return;
+  const box = $('fxTut'), arrow = $('fxArrow'), hole = $('tutHole'), f = S.fx;
+  const active = S.running && f && f.tut >= 0 && mode === 'build' && $('startScreen').classList.contains('hidden') && $('loginScreen').classList.contains('hidden');
+  box.classList.toggle('hidden', !active); hole.classList.toggle('hidden', !active);
+  if (!active) { arrow.classList.add('hidden'); return; }
+  if (f.tut >= TUT.length) { tutEnd(false); return; }
   const st = TUT[f.tut];
-  if (st.done()) {
-    f.tut++;
-    f.tutBase = { sold: stat('sold'), gift: stat('gift') };
-    burstScreen();
-    if (f.tut >= TUT.length) {
-      f.tut = -1; give(200); fxSnd('claim');
-      banner('튜토리얼 완료! +$200 · 이제 이브 미션과 퀘스트에 도전해요', true);
-      toast('giftGold', '공장장 입문!', '튜토리얼을 끝냈어요. 퀘스트(Q)도 확인해 보세요');
-      box.classList.add('hidden'); arrow.classList.add('hidden');
-      save(); return;
-    }
-    fxSnd('claim');
-  }
-  if (!active) return;
+  if (st.done && st.done()) { tutAdvance(); return; }
   if (lastTutStep !== f.tut) {
     lastTutStep = f.tut;
-    box.innerHTML = `<div class="tstep">튜토리얼 ${f.tut + 1} / ${TUT.length}</div>${TUT[f.tut].text}<br><button class="btn gray" id="tutSkip">건너뛰기</button>`;
-    $('tutSkip').onclick = () => { S.fx.tut = -1; lastTutStep = -2; box.classList.add('hidden'); arrow.classList.add('hidden'); save(); };
+    if (st.before) st.before();
+    const txt = typeof st.text === 'function' ? st.text() : st.text;
+    box.innerHTML = `<div class="tstep">튜토리얼 ${f.tut + 1} / ${TUT.length}${st.done ? ' · 직접 해 보세요' : ''}</div><div>${txt}</div>
+      <div class="tbtns">${st.next ? `<button class="btn alt" id="tutNext">${st.last ? '끝내기' : '다음 ▶'}</button>` : ''}<button class="btn gray" id="tutSkip">튜토리얼 건너뛰기</button></div>`;
+    if (st.next) $('tutNext').onclick = () => tutAdvance();
+    $('tutSkip').onclick = () => tutEnd(true);
   }
-  const p = TUT[f.tut].target();
-  arrow.classList.toggle('hidden', !p);
-  if (p) { arrow.style.left = (p.x - 15) + 'px'; arrow.style.top = (p.y - 34) + 'px'; }
+  // 밝게 비출 곳
+  const r = st.target ? st.target() : null, pad = 6;
+  if (r) { hole.style.left = (r.x - pad) + 'px'; hole.style.top = (r.y - pad) + 'px'; hole.style.width = (r.w + pad * 2) + 'px'; hole.style.height = (r.h + pad * 2) + 'px'; hole.classList.remove('nohole'); }
+  else { hole.style.left = (W / 2) + 'px'; hole.style.top = (H / 2) + 'px'; hole.style.width = '0px'; hole.style.height = '0px'; hole.classList.add('nohole'); }
+  // 설명 상자 위치: 비춘 곳 위나 아래, 없으면 가운데
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let bx, by;
+  if (!r) { bx = W / 2 - bw / 2; by = H / 2 - bh / 2; }
+  else {
+    bx = r.x + r.w / 2 - bw / 2;
+    by = r.y + r.h / 2 > H / 2 ? r.y - pad - bh - 26 : r.y + r.h + pad + 26;
+    if (by < 8) by = Math.min(H - bh - 8, r.y + r.h + pad + 26);
+    if (by + bh > H - 8) by = Math.max(8, r.y - pad - bh - 26);
+  }
+  bx = Math.max(8, Math.min(W - bw - 8, bx)); by = Math.max(8, Math.min(H - bh - 8, by));
+  // 설명 상자가 비춘 곳을 가리면 옆으로 비켜요 (좁은 휴대폰 화면)
+  if (r && bx < r.x + r.w + pad && bx + bw > r.x - pad && by < r.y + r.h + pad && by + bh > r.y - pad) {
+    const leftX = r.x - pad - bw - 14, rightX = r.x + r.w + pad + 14;
+    if (leftX >= 8) bx = leftX; else if (rightX + bw <= W - 8) bx = rightX;
+    by = Math.max(8, Math.min(H - bh - 8, r.y + r.h / 2 - bh / 2));
+  }
+  box.style.left = Math.round(bx) + 'px';
+  box.style.top = Math.round(by) + 'px';
+  // 직접 해야 하는 단계엔 화살표
+  const showArrow = !!(r && st.done);
+  arrow.classList.toggle('hidden', !showArrow);
+  if (showArrow) {
+    const below = r.y + r.h / 2 > H / 2;
+    arrow.style.left = (r.x + r.w / 2 - 15) + 'px';
+    arrow.style.top = (below ? r.y - pad - 30 : r.y + r.h + pad + 6) + 'px';
+    arrow.style.transform = below ? '' : 'rotate(180deg)';
+  }
 }
 function burstScreen() { if (typeof sfx === 'function') sfx('buy'); }
 
