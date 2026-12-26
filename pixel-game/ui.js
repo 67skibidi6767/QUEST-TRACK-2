@@ -173,14 +173,14 @@ const WINDOWS = {
     const st = stats(), c = CLASSES[me.job];
     const add = (k, n) => { const v = Math.min(n, me.pt); if (!v) return; me.stats[k] += v; me.pt -= v; tutEvent('stat'); changed(); };
     return ['{chart} 캐릭터',
-      el('p', { textContent: `${me.name} · Lv.${me.lvl} ${jobName(me.job, me.adv)}${me.job !== 'novice' ? ` (주 능력치: ${STAT_NAMES[c.main]})` : ''}` }),
+      el('p', { textContent: `${me.name} · Lv.${me.lvl} ${jobName(me.job, me.adv)}${me.job !== 'novice' ? ` (주 능력치: ${STAT_NAMES[CLASSES[baseJob()].main]})` : ''}` }),
       el('p', { textContent: `공격 ${fmt(st.atk)} · 방어 ${fmt(st.def)} · HP ${fmt(st.maxhp)} · MP ${fmt(st.maxmp)} · 치명타 ${(st.crit * 100).toFixed(1)}%` }),
       el('p', { textContent: (() => { const s = setOf(me.equip); return s.count >= 2 ? `{star} ${s.name} 세트 ${s.count}부위: ${SET_STEPS.filter(x => s.count >= x[0]).map(x => x[1]).join(' · ')}` : `세트 효과: 같은 이름의 장비를 2 · 4 · 6개 입으면 ${SET_STEPS.map(x => x[1]).join(' / ')}`; })() }),
       el('p', { textContent: `남은 스탯 포인트: ${me.pt}` }),
       Object.entries(STAT_NAMES).map(([k, n]) => row(info(`${n}  ${me.stats[k]}${st[k] > me.stats[k] ? ` (+${st[k] - me.stats[k]})` : ''}`,
         { str: '공격력', dex: '공격 속도 (궁수·총사 공격력)', int: 'MP (마법 직업 공격력)', vit: 'HP와 방어력', luk: '치명타 (도적 공격력)' }[k]),
         btn('+1', () => add(k, 1), '', !me.pt), btn('+10', () => add(k, 10), '', !me.pt))),
-      btn('자동 분배', () => { while (me.pt > 0) { const n = me.pt % 5; me.stats[n === 0 || n === 1 ? 'vit' : c.main]++; me.pt--; } tutEvent('stat'); changed(); }, 'green', !me.pt),
+      btn('자동 분배', () => { while (me.pt > 0) { const n = me.pt % 5; me.stats[n === 0 || n === 1 ? 'vit' : CLASSES[baseJob()].main]++; me.pt--; } tutEvent('stat'); changed(); }, 'green', !me.pt),
       el('h3', { textContent: '{trophy} 업적과 칭호' }),
       ACHIEVEMENTS.map(([id, title, desc, get, goal]) => {
         const done = me.ach.includes(id), have = Math.min(goal, get({ ...me.count, lvl: me.lvl }));
@@ -191,7 +191,7 @@ const WINDOWS = {
 
   skill: () => {
     if (me.job === 'novice') return ['{spark} 스킬', el('p', { textContent: 'Lv.5 에 직업을 고르면 스킬을 배울 수 있어요.' })];
-    const list = Object.values(SKILLS).filter(s => s.job === me.job);
+    const list = Object.values(SKILLS).filter(s => s.job === me.job || s.job === me.base).sort((a, b) => !!CLASSES[b.job].hidden - !!CLASSES[a.job].hidden);
     return ['{spark} 스킬',
       el('p', { textContent: `스킬 포인트 ${me.sp} · 전직해도 스킬은 직접 배워야 해요. 2차부터는 비급서가 필요해요 (정예·보스가 떨어뜨림).` }),
       list.map(s => {
@@ -322,10 +322,11 @@ const WINDOWS = {
 
   master: () => {
     if (me.tut < TUTORIAL.length && me.job === 'novice') return ['{spark} 전직관', el('p', { textContent: `먼저 튜토리얼을 끝내고 오렴. (${me.tut}/${TUTORIAL.length})` })];
-    if (me.adv >= 5) return ['{spark} 전직관', el('p', { textContent: `${jobName(me.job, me.adv)}... 너는 정점에 섰구나.` })];
+    if (me.adv >= 10) return ['{spark} 전직관', el('p', { textContent: `${jobName(me.job, me.adv)}... 너는 정점에 섰구나.` })];
     const need = ADV_LEVELS[me.adv], cost = ADV_COST[me.adv];
     const advance = job => {
       if (!pay(cost)) return;
+      if (me.adv === 5) me.base = me.job;
       me.job = job; me.adv++; me.sp += 2; SFX.play('advance');
       const st = stats(); me.hp = st.maxhp; me.mp = st.maxmp;
       effect('nova', me.x, me.y - 7, 90, CLASSES[job].col);
@@ -336,6 +337,10 @@ const WINDOWS = {
       el('p', { textContent: me.lvl < need ? `Lv.${need} 가 되면 고를 수 있단다. (지금 Lv.${me.lvl})` : '한 번 고르면 바꿀 수 없으니 잘 생각하렴!' }),
       JOB_IDS.map(j => { const c = CLASSES[j], img = el('img', { src: getChar(j)[0][0].toDataURL() });
         return row(img, info(`${c.name} — ${c.desc}`, c.tiers.join(' → '), c.col), btn('선택', () => ask(`${c.name}(으)로 정할까?`, () => advance(j)), '', me.lvl < need)); })];
+    if (me.adv === 5) return ['{star} 히든직업 선택 (10개)',
+      el('p', { textContent: me.lvl < need ? `Lv.${need} 가 되면 고를 수 있단다.` : `원래 스킬은 그대로 쓰고, 히든 스킬 9개가 새로 생겨. ${fmt(cost)} G. 한 번 고르면 바꿀 수 없으니 잘 생각하렴!` }),
+      HIDDEN_IDS.map(j => { const c = CLASSES[j], img = el('img', { src: getChar(j)[0][0].toDataURL() });
+        return row(img, info(`${c.name} — ${c.desc}`, c.tiers.join(' → '), c.col), btn('선택', () => ask(`히든직업 ${c.name}(으)로 정할까?`, () => advance(j)), '', me.lvl < need || me.gold < cost)); })];
     return ['{spark} 전직관',
       el('p', { textContent: `${jobName(me.job, me.adv)} → ${jobName(me.job, me.adv + 1)} (${ADV_LABEL[me.adv]})` }),
       el('p', { textContent: `필요: Lv.${need} (지금 ${me.lvl}) · ${fmt(cost)} G` }),

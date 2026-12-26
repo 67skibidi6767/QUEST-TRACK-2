@@ -261,6 +261,7 @@
     { id: 'daily',   name: '별빛 게시판지기', ...P(629, 154) },
     { id: 'keeper',  name: '별빛 창고지기', ...P(629, 148) },
     { id: 'captain', name: '별바다 선장', ...P(620, 158) },
+    { id: 'master',  name: '별의 전직관', ...P(624, 148) },
   ];
   const SPAWN = { x: 120 * TILE + 8, y: 92 * TILE };
   const SPAWN2 = { x: 620 * TILE + 8, y: 150 * TILE };

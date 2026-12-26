@@ -40,7 +40,7 @@ function matchQuestsToLevel() {
   if (old && old.date === me.daily.date) me.daily.list = me.daily.list.map((q, k) => old.list[k].done ? old.list[k] : q);   // 이미 받은 보상은 다시 못 받음
   me.track = null;
   const st = stats(); me.hp = st.maxhp; me.mp = st.maxmp;
-  if (me.adv < 5 && me.lvl >= ADV_LEVELS[me.adv]) sys(`{spark} ${ADV_LABEL[me.adv]}을 할 수 있어! 마을의 전직관에게 가자.`);
+  if (me.adv < 10 && me.lvl >= ADV_LEVELS[me.adv]) sys(`{spark} ${ADV_LABEL[me.adv]}을 할 수 있어! 마을의 전직관에게 가자.`);
 }
 
 const input = (key, props) => { const i = el('input', { ...props, value: form[key] }); i.oninput = () => form[key] = i.value; return i; };

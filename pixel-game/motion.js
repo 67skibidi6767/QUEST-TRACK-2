@@ -209,7 +209,7 @@ const MOTION = (function () {
   function projHead(p) {
     const a = Math.atan2(p.vy, p.vx), x = p.x, y = p.y, ux = Math.cos(a), uy = Math.sin(a), c = CLASSES[p.job].col;
     for (let i = 7; i >= 1; i--) D(x - ux * i * 5 + Math.sin(now * 30 + i) * 2, y - uy * i * 5 + Math.cos(now * 30 + i) * 2, Math.max(1, 8 - i), i % 2 ? c : '#ffffff');
-    if (p.job === 'gunner') { L(x - ux * 26, y - uy * 26, x, y, 3, '#fff6c0'); D(x, y, 5, '#ffffff'); }
+    if (p.job === 'gunner' || p.job === 'mecha') { L(x - ux * 26, y - uy * 26, x, y, 3, '#fff6c0'); D(x, y, 5, '#ffffff'); }
     else GLYPH[p.job](x, y + (p.job === 'monk' ? 14 : 8), p.job === 'monk' ? 1.3 : .8, .55, a, 1);
   }
 
@@ -250,5 +250,8 @@ const MOTION = (function () {
     } else if (plus >= 7 && Math.floor(now * 4) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + 3), Math.round(y - 6), 1, 3); ctx.fillRect(Math.round(x + 2), Math.round(y - 5), 3, 1); }
   }
 
-  return { weapon, weaponGlow, add, draw, shake, offset, hit, ultimate, drawCutin, update, gearBack, gearFront, pet, projHead };
+  // 히든직업의 무늬와 전설 무기를 등록 (hidden.js)
+  function register(job, glyph, shape, cols, rows) { GLYPH[job] = glyph; LEGEND[job] = rows || LEGEND[shape]; LEGEND_COL[job] = cols; }
+
+  return { register, weapon, weaponGlow, add, draw, shake, offset, hit, ultimate, drawCutin, update, gearBack, gearFront, pet, projHead };
 })();

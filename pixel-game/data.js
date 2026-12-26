@@ -9,9 +9,9 @@ const STAT_PER_LEVEL = 2;
 // 레벨 차이가 크면 경험치가 줄어듦 (센 몬스터 얹혀 잡기, 약한 몬스터 반복 잡기 방지)
 const xpRate = (my, mon) => mon > my + 8 ? Math.max(.15, 1 - (mon - my - 8) * .06) : my > mon + 8 ? Math.max(.1, 1 - (my - mon - 8) * .08) : 1;
 const STAT_NAMES = { str: '힘', dex: '민첩', int: '지능', vit: '체력', luk: '행운' };
-const ADV_LEVELS = [5, 20, 50, 70, 100];        // 1차(직업 선택) ~ 최종전직
-const ADV_LABEL = ['직업 선택', '2차 전직', '3차 전직', '4차 전직', '최종 전직'];
-const ADV_COST = [0, 500, 5000, 20000, 100000];
+const ADV_LEVELS = [5, 20, 50, 70, 100, 100, 125, 150, 175, 200];   // 1차 ~ 최종전직, 그다음 히든 1차 ~ 히든 최종
+const ADV_LABEL = ['직업 선택', '2차 전직', '3차 전직', '4차 전직', '최종 전직', '히든 전직', '히든 2차', '히든 3차', '히든 4차', '히든 최종'];
+const ADV_COST = [0, 500, 5000, 20000, 100000, 200000, 400000, 800000, 1500000, 3000000];
 
 // ---------- 직업 10개 + 모험가 ----------
 // basic: 기본 공격 모양 (melee 근접 / arrow / bullet / fire / ice / holy / spirit / dagger)
@@ -60,6 +60,52 @@ for (const job in SKILL_LIST) SKILL_LIST[job].forEach((s, i) => {
   SKILLS[id] = { id, job, name, type, tier, mult: b.mult * (1 + (tier - 1) * .4), cd: b.cd, mp: Math.round(b.mp * (1 + (tier - 1) * .6)),
     learnGold: [0, 0, 500, 3000, 15000, 80000][tier], book: tier >= 2 ? 'book' + tier : null, col: CLASSES[job].col };
 });
+
+// ---------- 히든직업 10개 (Lv.100 최종전직 뒤에 하나를 고름) ----------
+// 주 능력치는 원래 직업 것을 그대로 씀 (어떤 히든직업을 골라도 스탯이 낭비되지 않게)
+const HIDDEN = {
+  dragon: { name: '용기사', desc: '용의 불길을 휘두르는 기사', basic: 'melee', cd: .4, hp: 1.45, mp: 1.1, col: '#ff6a2a', icon: 'sword', look: ['helm', '#8a1a1a', '#ffb02a', '#3a1a1a'],
+    tiers: ['용기사', '드래곤 나이트', '용기사단장', '용제', '태초의 용신'],
+    skills: ['용의 발톱:arc', '비룡 돌격:dash', '화염 숨결:multi', '용린 갑주:buff', '용의 분노:target', '꼬리 휩쓸기:spin', '유성 낙하:rain', '용신의 창:shot', '종말의 용염:nova'] },
+  reaper: { name: '사신', desc: '거대한 낫으로 영혼을 거두는 자', basic: 'melee', cd: .45, hp: 1.2, mp: 1.2, col: '#9a4aff', icon: 'scythe', look: ['hood', '#14101c', '#9a4aff', '#241a38'],
+    tiers: ['사신', '영혼 수확자', '명부의 집행자', '저승의 왕', '종말의 사신'],
+    skills: ['영혼 베기:arc', '망자의 걸음:dash', '수확의 원:spin', '저승의 계약:buff', '원혼 폭발:target', '영혼 탄:multi', '낫 던지기:shot', '망령의 비:rain', '명부 개방:nova'] },
+  thunder: { name: '뇌술사', desc: '하늘의 번개를 부리는 술사', basic: 'holy', cd: .45, hp: 1, mp: 1.6, col: '#ffe83a', icon: 'staff', look: ['hat', '#2a3a8a', '#ffe83a', '#3a5ac8'],
+    tiers: ['뇌술사', '폭풍 술사', '천둥 군주', '뇌제', '만뢰의 신'],
+    skills: ['전격:shot', '낙뢰:target', '연쇄 번개:multi', '정전기장:spin', '번개 걸음:dash', '뇌신의 가호:buff', '폭풍우:rain', '벼락 창:shot', '천지개벽:nova'] },
+  time: { name: '시공술사', desc: '시간과 공간을 비트는 현자', basic: 'spirit', cd: .42, hp: 1, mp: 1.6, col: '#4ad8d8', icon: 'staff', look: ['hood', '#1a4a6a', '#ffd84a', '#2a7a9a'],
+    tiers: ['시공술사', '시간 여행자', '차원의 현자', '영겁의 군주', '시간의 신'],
+    skills: ['초침 탄:multi', '시간 정지:target', '역행의 빛:heal', '가속:buff', '공간 도약:dash', '톱니 회전:spin', '차원의 창:shot', '유성 시계:rain', '영겁의 종:nova'] },
+  blood: { name: '혈검사', desc: '피의 검기를 다루는 검객', basic: 'melee', cd: .32, hp: 1.3, mp: 1, col: '#ff2a4a', icon: 'sword', look: ['hair', '#e8e8f0', '#ff2a4a', '#5a0a1a'],
+    tiers: ['혈검사', '혈월 검객', '진홍의 기사', '피의 공작', '불멸의 혈제'],
+    skills: ['선혈 베기:arc', '피의 질주:dash', '혈월 참:spin', '흡혈의 맹세:buff', '피의 창:shot', '핏빛 가시:target', '혈화 난무:multi', '붉은 비:rain', '혈월 강림:nova'] },
+  star: { name: '별의 사수', desc: '별빛을 시위에 거는 궁수', basic: 'arrow', cd: .32, hp: 1.05, mp: 1.2, col: '#7ab8ff', icon: 'bow', look: ['hood', '#1a2a6a', '#ffe04a', '#2a4aa8'],
+    tiers: ['별의 사수', '성좌 궁수', '은하 사냥꾼', '성왕', '우주의 화살'],
+    skills: ['별빛 화살:shot', '쌍둥이자리:multi', '성운 폭발:target', '별의 춤:spin', '광속 도약:dash', '북극성의 축복:buff', '별똥별:rain', '은하 관통:shot', '빅뱅:nova'] },
+  mecha: { name: '기갑병', desc: '강화 갑옷과 광선포', basic: 'bullet', cd: .38, hp: 1.35, mp: 1, col: '#4affd0', icon: 'gun', look: ['helm', '#5a6478', '#4affd0', '#8a94a8'],
+    tiers: ['기갑병', '강화 기갑', '중장갑 병기', '기갑 원수', '신의 병기'],
+    skills: ['광선포:shot', '미사일 난사:multi', '지뢰 폭파:target', '부스터:dash', '전자 방패:buff', '회전 톱날:spin', '위성 포격:rain', '레일건:shot', '섬멸 모드:nova'] },
+  sakura: { name: '벚꽃 검사', desc: '꽃잎과 함께 베는 발도술', basic: 'melee', cd: .26, hp: 1.15, mp: 1.1, col: '#ff8ac8', icon: 'sword', look: ['hair', '#ff8ac8', '#ffffff', '#c83a7a'],
+    tiers: ['벚꽃 검사', '낙화검', '만개의 검객', '검성', '천화의 검신'],
+    skills: ['발도:arc', '꽃길:dash', '낙화 회전:spin', '꽃잎 수리검:multi', '명경지수:buff', '벚꽃 무덤:target', '검기 만개:shot', '꽃비:rain', '천본앵:nova'] },
+  void: { name: '공허술사', desc: '빛까지 삼키는 검은 구멍', basic: 'fire', cd: .55, hp: 1, mp: 1.7, col: '#8a3aff', icon: 'staff', look: ['hood', '#06040c', '#ff3a8a', '#1a0a30'],
+    tiers: ['공허술사', '심연 마도사', '허무의 현자', '공허의 군주', '무(無)의 신'],
+    skills: ['공허 구체:shot', '중력 붕괴:target', '그림자 손:multi', '사건의 지평선:spin', '허무의 장막:buff', '차원 이동:dash', '흑성우:rain', '소멸 광선:shot', '특이점:nova'] },
+  beast: { name: '야수 전사', desc: '맹수의 힘을 빌린 투사', basic: 'melee', cd: .24, hp: 1.4, mp: .9, col: '#8ac83a', icon: 'fist', look: ['hair', '#e8a020', '#8ac83a', '#7a4a1a'],
+    tiers: ['야수 전사', '맹수의 왕', '환수 투사', '백수의 왕', '원초의 야수'],
+    skills: ['맹호 할퀴기:arc', '표범 질주:dash', '곰의 포효:spin', '야성 해방:buff', '코뿔소 강타:target', '늑대 송곳니:multi', '재생:heal', '독수리 강습:rain', '백수 총공격:nova'] },
+};
+const HIDDEN_IDS = Object.keys(HIDDEN);
+const HIDDEN_TIERS = [6, 6, 7, 7, 8, 8, 9, 9, 10];   // 이 전직 단계가 되어야 배움
+for (const id of HIDDEN_IDS) {
+  const h = HIDDEN[id];
+  CLASSES[id] = { ...h, hidden: true, main: 'str' };
+  h.skills.forEach((s, i) => {
+    const [name, type] = s.split(':'), tier = HIDDEN_TIERS[i], step = tier - 5, b = SKILL_BASE[type], sid = id + i;
+    SKILLS[sid] = { id: sid, job: id, name, type, tier, mult: b.mult * (2.6 + .3 * step), cd: b.cd, mp: Math.round(b.mp * 3.4),
+      learnGold: [0, 50000, 100000, 200000, 400000, 800000][step], book: 'book5', col: h.col };
+  });
+}
 
 // ---------- 아이템 ----------
 const RARITY = [
