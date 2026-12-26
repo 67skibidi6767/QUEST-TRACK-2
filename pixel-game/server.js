@@ -29,17 +29,29 @@ setInterval(() => {
 const guildLevel = g => Math.min(10, 1 + Math.floor(Math.sqrt(g.xp / 200)));
 const allPlayers = () => channels.flatMap(c => [...c.players.values()]).filter(p => p.joined);
 const guildOf = uid => Object.keys(guilds).find(n => guilds[n].members[uid]);
+// 업그레이드는 편의 기능만 (전투·이동에는 영향 없음)
+const UP_COSTS = [100, 250, 500, 900], UP_KEYS = ['bag', 'storage', 'members'];
+const upOf = g => Object.fromEntries(UP_KEYS.map(k => [k, (g.up && g.up[k]) || 0]));
+const maxMembers = g => MAX_GUILD + upOf(g).members * 5;
+const guildPoints = g => g.xp - (g.spent || 0);
+const EMBLEMS = 50, JKT_ID = 50;
+const validLogo = (id, code) => Number.isInteger(id) && ((id >= 0 && id < EMBLEMS) || (id === JKT_ID && code === 'JKT'));
 
 function sendGuild(name) {
   const g = guilds[name]; if (!g) return;
   const online = new Map(allPlayers().map(p => [p.uid, p]));
   const members = Object.entries(g.members).map(([uid, m]) => ({ uid, name: m.name, lvl: m.lvl, ch: online.has(uid) ? online.get(uid).ch.id : 0 }));
-  for (const [uid] of Object.entries(g.members)) {
+  const requests = Object.entries(g.req || {}).map(([uid, r]) => ({ uid, name: r.name, lvl: r.lvl }));
+  for (const uid of Object.keys(g.members)) {
     const p = online.get(uid);
-    if (p) send(p, { t: 'guild', g: { name, notice: g.notice, xp: g.xp, level: guildLevel(g), master: g.master, me: uid, members } });
+    if (p) send(p, { t: 'guild', g: { name, notice: g.notice, level: guildLevel(g), points: guildPoints(g), logo: g.logo || 0, up: upOf(g), costs: UP_COSTS,
+      max: maxMembers(g), master: g.master, me: uid, members, requests: g.master === uid ? requests : [] } });
   }
 }
-const guildList = () => Object.entries(guilds).map(([name, g]) => ({ name, level: guildLevel(g), count: Object.keys(g.members).length })).sort((a, b) => b.level - a.level).slice(0, 50);
+const guildList = (uid, q = '') => Object.entries(guilds).filter(([name]) => name.toLowerCase().includes(q.toLowerCase()))
+  .map(([name, g]) => ({ name, logo: g.logo || 0, level: guildLevel(g), count: Object.keys(g.members).length, max: maxMembers(g),
+    master: (g.members[g.master] || {}).name || '', requested: !!(g.req && g.req[uid]) }))
+  .sort((a, b) => b.level - a.level).slice(0, 50);
 
 // ---------- 랭킹 (파일에 저장) ----------
 const RANK_FILE = process.env.RANK_FILE || path.join(path.dirname(GUILD_FILE), 'ranks.json');
@@ -189,7 +201,7 @@ const uidOf = token => crypto.createHash('sha256').update(token).digest('hex').s
 const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) => send(p, o), str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), leave: p => leave(p), dir: path.dirname(GUILD_FILE) });
 
 // ---------- 웹페이지 보내기 (정해진 파일만) ----------
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const countJoined = ch => { let n = 0; for (const p of ch.players.values()) if (p.joined) n++; return n; };
 
@@ -333,6 +345,7 @@ function onMessage(p, msg) {
     console.log(`[${ch.name}] + ${p.name}`);
     const g = guildOf(p.uid);
     if (g) { guilds[g].members[p.uid] = { name: p.name, lvl: p.lvl }; guildDirty = true; sendGuild(g); }
+    else send(p, { t: 'guild', g: null });
     if (people[p.uid]) { Object.assign(people[p.uid], { name: p.name, lvl: p.lvl }); friendDirty = true; tellFriends(p, `{people} 친구 ${p.name}님이 접속했어요!`); }
     sendFriends(p);
     market.join(p);
@@ -415,20 +428,60 @@ function onMessage(p, msg) {
       if (q && p.party && p.party.leader === p.id && q.party === p.party && q !== p) { leaveParty(q); send(q, { t: 'sys', text: '파티에서 나가게 됐어요.' }); }
       break;
     }
-    case 'g_list': send(p, { t: 'glist', list: guildList() }); break;
+    case 'g_list': send(p, { t: 'glist', list: guildList(p.uid, str(msg.q, 10)) }); break;
     case 'g_create': {
       const name = str(msg.name, 10);
       if (!name || guildOf(p.uid)) return;
       if (name in guilds || name === '__proto__') return send(p, { t: 'sys', text: '이미 있는 길드 이름이에요.' });
-      guilds[name] = { master: p.uid, notice: '', xp: 0, members: { [p.uid]: { name: p.name, lvl: p.lvl } } };
+      for (const g of Object.values(guilds)) if (g.req) delete g.req[p.uid];
+      guilds[name] = { master: p.uid, notice: '', xp: 0, spent: 0, up: {}, req: {}, logo: validLogo(msg.logo, msg.code) ? msg.logo : 0, members: { [p.uid]: { name: p.name, lvl: p.lvl } } };
       guildDirty = true; send(p, { t: 'g_created', name }); sendGuild(name);
       break;
     }
-    case 'g_join': {
+    case 'g_join': case 'g_cancel': {   // 가입은 바로 안 되고 신청이 쌓임
       const name = str(msg.name, 10), g = Object.prototype.hasOwnProperty.call(guilds, name) && guilds[name];
       if (!g || guildOf(p.uid)) return;
-      if (Object.keys(g.members).length >= MAX_GUILD) return send(p, { t: 'sys', text: '길드가 꽉 찼어요.' });
-      g.members[p.uid] = { name: p.name, lvl: p.lvl }; guildDirty = true; sendGuild(name);
+      g.req = g.req || {};
+      if (msg.t === 'g_cancel') delete g.req[p.uid];
+      else {
+        if (Object.keys(g.members).length >= maxMembers(g)) return send(p, { t: 'sys', text: '길드가 꽉 찼어요.' });
+        if (!g.req[p.uid] && Object.keys(g.req).length >= 100) return send(p, { t: 'sys', text: '그 길드는 신청이 너무 많이 쌓였어요.' });
+        g.req[p.uid] = { name: p.name, lvl: p.lvl };
+        send(p, { t: 'sys', text: `${name} 길드에 가입을 신청했어요. 길드장이 수락하면 들어가요.` });
+        for (const q of allPlayers()) if (q.uid === g.master) send(q, { t: 'sys', text: `{castle} ${p.name}님이 길드 가입을 신청했어요.` });
+      }
+      guildDirty = true; sendGuild(name);
+      send(p, { t: 'glist', list: guildList(p.uid, str(msg.q, 10)) });
+      break;
+    }
+    case 'g_accept': case 'g_reject': {
+      const name = guildOf(p.uid), g = name && guilds[name], uid = str(msg.uid, 16);
+      if (!g || g.master !== p.uid || !g.req || !Object.prototype.hasOwnProperty.call(g.req, uid)) return;
+      const r = g.req[uid];
+      if (msg.t === 'g_accept') {
+        if (guildOf(uid)) send(p, { t: 'sys', text: '이미 다른 길드에 들어갔어요.' });
+        else if (Object.keys(g.members).length >= maxMembers(g)) return send(p, { t: 'sys', text: '길드가 꽉 찼어요.' });
+        else {
+          g.members[uid] = { name: r.name, lvl: r.lvl };
+          for (const other of Object.values(guilds)) if (other !== g && other.req) delete other.req[uid];
+          for (const q of allPlayers()) if (q.uid === uid) send(q, { t: 'sys', text: `{castle} ${name} 길드에 가입됐어요!` });
+        }
+      }
+      delete g.req[uid]; guildDirty = true; sendGuild(name);
+      break;
+    }
+    case 'g_logo': {
+      const name = guildOf(p.uid), g = name && guilds[name];
+      if (!g || g.master !== p.uid || !(validLogo(msg.logo, msg.code) || (msg.logo === JKT_ID && g.logo === JKT_ID))) return;
+      g.logo = msg.logo; guildDirty = true; sendGuild(name);
+      break;
+    }
+    case 'g_up': {
+      const name = guildOf(p.uid), g = name && guilds[name];
+      if (!g || g.master !== p.uid || !UP_KEYS.includes(msg.key)) return;
+      const n = upOf(g)[msg.key], cost = UP_COSTS[n];
+      if (!cost || guildPoints(g) < cost) return send(p, { t: 'sys', text: '길드 포인트가 부족해요.' });
+      g.spent = (g.spent || 0) + cost; g.up = { ...upOf(g), [msg.key]: n + 1 }; guildDirty = true; sendGuild(name);
       break;
     }
     case 'g_leave': case 'g_kick': {
@@ -442,7 +495,7 @@ function onMessage(p, msg) {
       if (!rest.length) delete guilds[name];
       else { if (g.master === uid) g.master = rest[0]; sendGuild(name); }
       guildDirty = true;
-      send(p, { t: 'glist', list: guildList() });
+      send(p, { t: 'glist', list: guildList(p.uid) });
       break;
     }
     case 'g_notice': {
@@ -472,7 +525,7 @@ function killed(ch, m, by) {
     if (g) {
       const before = guildLevel(guilds[g]);
       guilds[g].xp += d.boss ? 50 : elite ? 5 : 1; guildDirty = true;
-      if (guildLevel(guilds[g]) !== before || d.boss || elite) changedGuilds.add(g);
+      if (guildLevel(guilds[g]) !== before || d.boss || elite || guilds[g].xp % 10 === 0) changedGuilds.add(g);
     }
   }
   changedGuilds.forEach(sendGuild);

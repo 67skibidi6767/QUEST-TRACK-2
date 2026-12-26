@@ -46,7 +46,7 @@ function updateEvent(dt) {
   const key = e.id + '-' + new Date().getFullYear();
   me.events = me.events || {};
   if (!e.gift || me.events[key]) return;
-  if (me.inv.length + e.gift.items.length > INV_MAX) { if (eventWarned !== key) { eventWarned = key; sys('{gift} 가방을 비우면 이벤트 선물을 받을 수 있어요!'); } return; }
+  if (me.inv.length + e.gift.items.length > invCap()) { if (eventWarned !== key) { eventWarned = key; sys('{gift} 가방을 비우면 이벤트 선물을 받을 수 있어요!'); } return; }
   me.events[key] = true;
   me.gold += e.gift.gold;
   for (const [id, n] of e.gift.items) addItem(id, n);

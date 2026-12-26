@@ -38,7 +38,7 @@ function newChar(name) {
     skills: {}, bar: [null, null, null, null, null, null],
     tut: 0, tutN: 0, mq: 0, mqOn: false, mqN: 0, daily: null, attend: { last: '', n: 0 },
     count: { kills: 0, elites: 0, bosses: 0, maxPlus: 0, fish: 0, gather: 0, craft: 0, duelWin: 0 }, pet: null, petLv: {}, mount: null, mounts: [], towerBest: 0, escrow: { items: [], gold: 0 }, dex: {}, ach: [], title: '', wp: ['grass'],
-    events: {}, look: { dye: '', hat: '' }, dyes: [], hats: [], house: { owned: {}, placed: [], rest: 0 }, pending: {} };
+    perk: { bag: 0, storage: 0 }, events: {}, look: { dye: '', hat: '' }, dyes: [], hats: [], house: { owned: {}, placed: [], rest: 0 }, pending: {} };
 }
 function saveGame() {
   if (!me) return;
@@ -229,9 +229,8 @@ function onKill(type, x, y, elite, share) {
   c.kills++; if (elite) c.elites++; if (d.boss) c.bosses++;
   SFX.play(d.boss ? 'nova' : 'kill');
   me.dex[type] = (me.dex[type] || 0) + 1;
-  const gbonus = NET.guild ? 1 + NET.guild.level * .02 : 1;
-  const ev = todayEvent();
-  gainXp(Math.round(d.xp * (elite ? 4 : 1) * share * gbonus * xpRate(me.lvl, d.lv) * (ev ? ev.xp : 1)), x, y);
+    const ev = todayEvent();
+  gainXp(Math.round(d.xp * (elite ? 4 : 1) * share * xpRate(me.lvl, d.lv) * (ev ? ev.xp : 1)), x, y);
   const drop = o => drops.push({ x: x + rand(-14, 14), y: y + rand(-10, 10), t: 0, ...o });
   drop({ k: 'gold', n: Math.round(d.gold * (elite ? 6 : 1) * rand(.8, 1.2) * (ev ? ev.gold : 1)) });
   if (Math.random() < .35) drop({ k: 'item', id: 'junk' });
@@ -309,14 +308,16 @@ function migrate(s) {
 }
 // ---------- 가방 ----------
 const INV_MAX = 40;
+// 길드 업그레이드만큼 가방·창고 칸이 늘어남
+const invCap = (box = me.inv) => box === me.storage ? INV_MAX + ((me.perk && me.perk.storage) || 0) * 10 : INV_MAX + ((me.perk && me.perk.bag) || 0) * 5;
 function addItem(id, n = 1, box = me.inv) {
   const s = box.find(v => v.id === id);
   if (s) { s.n += n; refreshWins(); return true; }
-  if (box.length >= INV_MAX) { floatText(me.x, me.y - 26, '가방이 꽉 찼어!', '#ff7a8a'); return false; }
+  if (box.length >= invCap(box)) { floatText(me.x, me.y - 26, '가방이 꽉 찼어!', '#ff7a8a'); return false; }
   box.push({ id, n }); refreshWins(); return true;
 }
 function addGear(g, box = me.inv) {
-  if (box.length >= INV_MAX) { floatText(me.x, me.y - 26, '가방이 꽉 찼어!', '#ff7a8a'); return false; }
+  if (box.length >= invCap(box)) { floatText(me.x, me.y - 26, '가방이 꽉 찼어!', '#ff7a8a'); return false; }
   box.push(g); refreshWins(); return true;
 }
 // 전투력: 내 직업 기준으로 실제 능력치를 계산해서 비교
@@ -497,7 +498,7 @@ function onNet(msg) {
   } else if (msg.t === 'sys') sys(msg.text);
   else if (msg.t === 'p_ask') ask(`${msg.name}님이 파티에 초대했어요.`, () => NET.send({ t: 'p_ans', from: msg.from, ok: true }), () => NET.send({ t: 'p_ans', from: msg.from, ok: false }));
   else if (msg.t === 'party') { NET.party = msg.members.length ? msg : null; refreshWins(); }
-  else if (msg.t === 'guild') { NET.guild = msg.g; refreshWins(); }
+  else if (msg.t === 'guild') { NET.guild = msg.g; me.perk = msg.g ? { bag: msg.g.up.bag, storage: msg.g.up.storage } : { bag: 0, storage: 0 }; refreshWins(); }
   else if (msg.t === 'g_created') { me.gold -= 1000; sys(`{castle} 길드 "${msg.name}" 를 만들었어요!`); saveGame(); }
   else if (msg.t === 'glist') { NET.glist = msg.list; refreshWins(); }
 }

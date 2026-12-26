@@ -141,7 +141,7 @@ const changed = () => { saveGame(); refreshWins(); updateHud(); };
 const pay = g => { if (me.gold < g) { sys('골드가 부족해요.'); return false; } me.gold -= g; return true; };
 
 function invList(box, onClick) {
-  return el('div', 'grid', ...Array.from({ length: INV_MAX }, (_, i) => {
+  return el('div', 'grid', ...Array.from({ length: Math.max(invCap(box), box.length) }, (_, i) => {
     const it = box[i], d = el('div', 'slot');
     if (it) {
       d.append(itemIcon(it));
@@ -251,28 +251,6 @@ const WINDOWS = {
         p && p.members.includes(o.id) ? small('파티원') : btn('초대', () => { NET.send({ t: 'p_inv', id: o.id }); sys(`${o.name}님을 초대했어요.`); }))) : el('p', { textContent: '아직 다른 사람이 없어요.' })];
   },
 
-  guild: () => {
-    if (!NET.on) return ['{castle} 길드', el('p', { textContent: '길드는 서버에 접속했을 때만 쓸 수 있어요.' })];
-    const g = NET.guild;
-    if (!g) {
-      const name = el('input', { maxLength: 10, placeholder: '새 길드 이름' });
-      return ['{castle} 길드',
-        row(name, btn('만들기 (1,000 G)', () => { const n = name.value.trim(); if (!n) return; if (me.gold < 1000) { sys('골드가 부족해요.'); return; } NET.send({ t: 'g_create', name: n }); })),
-        el('h3', { textContent: '길드 목록' }),
-        (NET.glist || []).length ? NET.glist.map(x => row(info(x.name, `Lv.${x.level} · ${x.count}명`), btn('가입', () => NET.send({ t: 'g_join', name: x.name })))) : el('p', { textContent: '아직 길드가 없어요.' }),
-        btn('목록 새로고침', () => NET.send({ t: 'g_list' }), 'gray')];
-    }
-    const master = g.master === g.me;
-    const notice = el('input', { maxLength: 60, value: g.notice, placeholder: '길드 공지' });
-    return [`{castle} ${g.name}`,
-      el('p', { textContent: `길드 Lv.${g.level} · 사냥 경험치 +${g.level * 2}% · 길드 포인트 ${fmt(g.xp)}` }),
-      master ? row(notice, btn('공지 바꾸기', () => NET.send({ t: 'g_notice', text: notice.value }))) : el('p', { textContent: '{horn} ' + (g.notice || '공지 없음') }),
-      el('p', { textContent: '길드 채팅: /g 할 말' }),
-      g.members.map(m => row(info(`${g.master === m.uid ? '{crown} ' : ''}${m.name}`, `Lv.${m.lvl} · ${m.ch ? '접속 중 (제' + m.ch + '서버)' : '오프라인'}`),
-        master && m.uid !== g.me ? btn('내보내기', () => NET.send({ t: 'g_kick', uid: m.uid }), 'gray') : null)),
-      btn('길드 탈퇴', () => ask('정말 길드를 나갈까?', () => NET.send({ t: 'g_leave' })), 'gray')];
-  },
-
   shop: () => {
     const buyIds = ['potion', 'bigpotion', 'mana', 'elixir', 'stone', 'egg', 'reset'];
     if (curTab === 0) {
@@ -322,7 +300,7 @@ const WINDOWS = {
     invList(me.inv, i => { const it = me.inv[i]; if (it.gear ? addGear(it, me.storage) : addItem(it.id, it.n, me.storage)) { me.inv.splice(me.inv.indexOf(it), 1); changed(); } }),
     el('p', { textContent: '창고 (누르면 찾기)' }),
     invList(me.storage, i => { const it = me.storage[i]; if (it.gear ? addGear(it) : addItem(it.id, it.n)) { me.storage.splice(me.storage.indexOf(it), 1); changed(); } }),
-    tipBox('창고도 40칸이에요.')],
+    tipBox(`가방 ${invCap()}칸 · 창고 ${invCap(me.storage)}칸`)],
 
   daily: () => {
     ensureDaily();

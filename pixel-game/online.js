@@ -42,7 +42,7 @@ function auctionSell() {
 }
 function auctionBuy(a) {
   if (me.gold < a.price) return sys('골드가 모자라요.');
-  if (me.inv.length >= INV_MAX) return sys('가방이 꽉 찼어요.');
+  if (me.inv.length >= invCap()) return sys('가방이 꽉 찼어요.');
   me.gold -= a.price;
   NET.send({ t: 'a_buy', ref: hold(null, a.price), id: a.id, price: a.price });
   changed();
@@ -126,7 +126,7 @@ Object.assign(WINDOWS, {
     if (curTab === 0) return ['{gift} 우편함', tabs([`받은 우편 ${box.length}`, '보내기']),
       box.length ? box.map(m => row(m.item && validItem(m.item) ? itemIcon(m.item) : null,
         info(`${m.from}${m.text ? ' : ' + m.text : ''}`, [m.gold ? `${fmt(m.gold)} G` : '', m.item && validItem(m.item) ? itemLabel(m.item) : ''].filter(Boolean).join(' · ') || '편지'),
-        btn('받기', () => { if (m.item && me.inv.length >= INV_MAX) return sys('가방이 꽉 찼어요.'); NET.send({ t: 'm_take', id: m.id }); }, 'green'))) : el('p', { textContent: '우편이 없어요.' })];
+        btn('받기', () => { if (m.item && me.inv.length >= invCap()) return sys('가방이 꽉 찼어요.'); NET.send({ t: 'm_take', id: m.id }); }, 'green'))) : el('p', { textContent: '우편이 없어요.' })];
     const sel = el('select', null, el('option', { value: '', textContent: '받을 친구' }), ...friends.map(f => el('option', { value: f.uid, textContent: f.name })));
     sel.value = draft.to; sel.onchange = () => draft.to = sel.value;
     const it = me.inv[draft.idx];
