@@ -23,10 +23,24 @@ function manageNet(msg) {
     if (STACK[msg.id] && msg.n) { giveBack({ id: msg.id, n: msg.n }); got.push(`${STACK[msg.id].name} x${msg.n}`); }
     if (msg.lvl) {
       const up = Math.min(msg.lvl, MAX_LEVEL - me.lvl);
-      if (up > 0) { me.lvl += up; me.pt += up * STAT_PER_LEVEL; me.sp += up; me.xp = 0; got.push(`레벨 +${up}`); }
+      if (up > 0) { me.lvl += up; me.pt += up * STAT_PER_LEVEL; me.sp += up; me.xp = 0; got.push(`레벨 +${up}`); matchQuestsToLevel(); }
     }
     if (got.length) { sys(`{gift} 관리자 선물: ${got.join(', ')}`); SFX.play('rare'); changed(); }
   }
+}
+
+// 관리자가 레벨을 올려 주면 퀘스트도 그 레벨에 맞춤 (건너뛴 퀘스트 보상은 없음)
+function matchQuestsToLevel() {
+  if (me.lvl >= 5 && me.tut < TUTORIAL.length) { me.tut = TUTORIAL.length; me.tutN = 0; }
+  let i = MAIN_QUESTS.findIndex(q => q.lv >= me.lvl - 3);
+  if (i < 0) i = MAIN_QUESTS.length - 1;
+  if (i > me.mq) { me.mq = i; me.mqOn = false; me.mqN = 0; sys(`{scroll} 새 퀘스트: ${MAIN_QUESTS[i].title} (촌장에게)`); }
+  const old = me.daily;
+  me.daily = null; ensureDaily();
+  if (old && old.date === me.daily.date) me.daily.list = me.daily.list.map((q, k) => old.list[k].done ? old.list[k] : q);   // 이미 받은 보상은 다시 못 받음
+  me.track = null;
+  const st = stats(); me.hp = st.maxhp; me.mp = st.maxmp;
+  if (me.adv < 5 && me.lvl >= ADV_LEVELS[me.adv]) sys(`{spark} ${ADV_LABEL[me.adv]}을 할 수 있어! 마을의 전직관에게 가자.`);
 }
 
 const input = (key, props) => { const i = el('input', { ...props, value: form[key] }); i.oninput = () => form[key] = i.value; return i; };

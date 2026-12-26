@@ -380,10 +380,10 @@
     return { map, mons };
   }
 
-  // 원래 자리로 순간이동하고 체력을 채움
+  // 원래 자리로 순간이동 (깎인 체력과 때린 사람 기록은 그대로)
   function resetMonster(map, m) {
     const p = pickSpot(map, m);
-    m.x = m.tx = p.x; m.y = m.ty = p.y; m.hp = m.maxhp; m.aggro = null; m.stuck = 0; m.wait = 1; m.mv = 0; m.hitters = new Set();
+    m.x = m.tx = p.x; m.y = m.ty = p.y; m.aggro = null; m.stuck = 0; m.wait = 1; m.mv = 0;
   }
 
   function killMonster(m) {
@@ -408,7 +408,7 @@
         continue;
       }
       // 근처에 아무도 없으면 쉬게 함 (컴퓨터가 덜 힘들게)
-      if (!players.some(p => Math.abs(p.x - m.x) < 600 && Math.abs(p.y - m.y) < 500)) { if (m.aggro || m.hp < m.maxhp) resetMonster(state.map, m); m.mv = 0; continue; }
+      if (!players.some(p => Math.abs(p.x - m.x) < 600 && Math.abs(p.y - m.y) < 500)) { if (m.aggro) resetMonster(state.map, m); m.mv = 0; continue; }
       if (m.cd > 0) m.cd -= dt;
 
       // 쫓던 사람이 마을이나 다른 구역으로 가면, 또는 너무 멀리 끌려 나오면 원래 자리로
