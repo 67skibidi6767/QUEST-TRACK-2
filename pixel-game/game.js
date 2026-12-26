@@ -388,7 +388,7 @@ function quickPotion(kind) {
 // 서버 연결
 // =====================================================================
 // 인터넷에 올린 게임 서버 주소 (예: https://이름.onrender.com). 비어 있으면 배포 링크는 혼자 하기만 됨
-const SERVER_URL = '';
+const SERVER_URL = 'https://yurang-online.onrender.com';
 const PAGES = location.hostname.endsWith('.github.io');   // 배포 링크로 들어온 경우
 const REMOTE = PAGES ? SERVER_URL : '';
 
