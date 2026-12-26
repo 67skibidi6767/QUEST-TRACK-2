@@ -161,6 +161,7 @@ function useSkill(i) {
   if ((me.cds[id] || 0) > 0) return;
   if (me.mp < sk.mp) { floatText(me.x, me.y - 26, 'MP가 부족해!', '#8ab8ff'); return; }
   me.mp -= sk.mp; me.cds[id] = sk.cd;
+  if (mouse.x || mouse.y) aimMouse();   // 스킬은 마우스가 있는 쪽으로 (마우스를 한 번도 안 움직였으면 보는 방향)
   const ax = me.aimX, ay = me.aimY, x = me.x, y = me.y - 7, col = sk.col, st = stats();
   const mult = sk.mult * (1 + .15 * (lv - 1)), big = 1 + (sk.tier - 1) * .12;
   floatText(me.x, me.y - 34, sk.name + '!', col, 1.1);
