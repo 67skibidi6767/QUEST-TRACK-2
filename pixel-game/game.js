@@ -412,12 +412,33 @@ function connect(ch) {
     };
     ws.onclose = () => {
       if (!ok) { reject(new Error('fail')); return; }
-      if (NET.ws === ws) { goOffline(); if (playing) sys('서버 연결이 끊겼어요. 혼자 모드로 계속해요.'); }
+      if (NET.ws === ws) { goOffline(); if (playing) reconnect(ch); }
     };
     setTimeout(() => { if (!ok) { reject(new Error('fail')); try { ws.close(); } catch {} } }, 5000);
   });
 }
+// 연결이 끊기면 혼자 하기로 바꾸지 않고, 같은 서버에 될 때까지 다시 접속
+async function reconnect(ch) {
+  const job = NET.retry = {};
+  sys('서버 연결이 끊겼어요. 다시 접속하는 중...');
+  setRich($('srvBtn'), '{globe} 다시 접속 중 (나가기)'); delete $('srvBtn').dataset.t;
+  for (let n = 0; NET.retry === job && playing; n++) {
+    await new Promise(r => setTimeout(r, Math.min(15000, 2000 + n * 2000)));
+    if (NET.retry !== job || !playing) return;
+    try { await connect(ch); return; }
+    catch (e) {
+      if (e.message === 'banned' || e.message === 'taken') { NET.retry = null; updateSrvBtn(); sys('서버에 다시 들어갈 수 없어서 혼자 모드로 계속해요.'); return; }
+    }
+  }
+}
+// 화면을 안 보고 있으면 게임이 멈추므로, 서버 소식을 받을 때 내 위치를 보내서 연결을 유지
+function sendPos() {
+  NET.sentAt = Date.now();
+  NET.send({ t: 'pos', x: Math.round(me.x), y: Math.round(me.y), dir: me.dir, mv: me.mv, lvl: me.lvl, job: me.job, adv: me.adv,
+    hp: Math.ceil(me.hp), maxhp: stats().maxhp, dead: me.dead, title: me.title, mount: me.riding ? me.mount : '', look: lookKey(me.look) });
+}
 function goOffline() {
+  NET.retry = null;
   endTrade(); duel = null; if (me) { leaveRaid(); returnPending(); saveGame(); } raid = null; NET.mail = []; NET.auction = []; NET.role = ''; NET.event = null; NET.adm = null; showRole();
   const ws = NET.ws; NET.ws = null; NET.on = false; NET.party = null; NET.guild = null; NET.friends = []; NET.others.clear();
   if (ws) try { ws.close(); } catch {}
@@ -440,6 +461,7 @@ async function travel(ch) {
 
 function onNet(msg) {
   featureNet(msg); onlineNet(msg); manageNet(msg);
+  if (msg.t === 's' && playing && me && Date.now() - (NET.sentAt || 0) > 5000) sendPos();
   if (msg.t === 's') {
     const seen = new Set();
     for (const a of msg.p) {
@@ -604,8 +626,7 @@ function update(dt) {
     NET.sendT -= dt;
     if (NET.sendT <= 0) {
       NET.sendT = .1;
-      NET.send({ t: 'pos', x: Math.round(me.x), y: Math.round(me.y), dir: me.dir, mv: me.mv, lvl: me.lvl, job: me.job, adv: me.adv,
-        hp: Math.ceil(me.hp), maxhp: stats().maxhp, dead: me.dead, title: me.title, mount: me.riding ? me.mount : '', look: lookKey(me.look) });
+      sendPos();
     }
   }
 }
