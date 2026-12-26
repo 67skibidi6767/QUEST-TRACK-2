@@ -1,4 +1,4 @@
-// 픽셀 모험 온라인 - 게임 서버
+// 유랑 온라인 - 게임 서버
 // 켜는 법: 이 폴더에서  node server.js   (또는 서버켜기.bat 더블클릭)
 // 설치할 것 없음 (Node.js 기본 기능만 사용)
 'use strict';
@@ -467,7 +467,7 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('==========================================');
-  console.log(' 픽셀 모험 온라인 서버가 켜졌어요!');
+  console.log(' 유랑 온라인 서버가 켜졌어요!');
   console.log(` 내 컴퓨터에서:  http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces()))
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(` 같은 와이파이 친구:  http://${a.address}:${PORT}`);
