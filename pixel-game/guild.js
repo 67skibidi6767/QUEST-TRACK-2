@@ -65,7 +65,13 @@ const EMBLEM_SHAPE = [
 const JKT_ID = 50;   // 코드를 넣어야 나오는 전용 로고
 const JKT_ART = '..#.#.#.###/..#.##...#./..#.#....#./#.#.##...#./.#..#.#..#.';
 const emblemCache = {};
+// 직접 그린 로고: 16x16 칸을 글자 256개로 (0 은 빈칸)
+const ART_PRICE = 1000000, ART_SIZE = 16;
+const ART_COL = ['', '#1b1424', '#ffffff', '#b9c0cc', '#6a7280', '#e8414f', '#ff9ad0', '#d8862a', '#ffd84a', '#5fd068', '#2f7a46', '#8ae8ff', '#3a78d8', '#8a4fd0', '#8a5a2e', '#f0c8a0'];
+const isArt = v => typeof v === 'string' && /^[0-9a-f]{256}$/.test(v);
+const artSVG = art => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="64" height="64" shape-rendering="crispEdges">${[...art].map((c, i) => c === '0' ? '' : `<rect x="${i % 16}" y="${i >> 4}" width="1" height="1" fill="${ART_COL[parseInt(c, 16)]}"/>`).join('')}</svg>`);
 function emblemURL(id) {
+  if (isArt(id)) return artSVG(id);
   id = id === JKT_ID || (id >= 0 && id < EMBLEM_ART.length) ? id : 0;
   if (emblemCache[id]) return emblemCache[id];
   const jkt = id === JKT_ID, rows = (jkt ? JKT_ART : EMBLEM_ART[id]).split('/');
@@ -77,7 +83,7 @@ function emblemURL(id) {
 }
 
 // ---------- 창 ----------
-const gForm = { name: '', logo: 0, code: '', jkt: false, q: '', picking: false, notice: null };
+const gForm = { name: '', logo: 0, code: '', jkt: false, q: '', picking: false, notice: null, drawing: false, art: null, color: 8, paying: 0 };
 const emblemImg = id => el('img', { src: emblemURL(id), alt: '' });
 const gInput = (key, props) => { const i = el('input', { ...props, value: gForm[key] }); i.oninput = () => gForm[key] = i.value; return i; };
 const jktCode = () => gForm.jkt ? 'JKT' : '';
@@ -90,6 +96,49 @@ function emblemPicker(current, owned, pick) {
       if (gForm.code.trim().toUpperCase() !== 'JKT') { sys('맞는 코드가 아니에요.'); return; }
       gForm.jkt = true; gForm.code = ''; SFX.play('rare'); sys('{spark} 전용 로고가 열렸어요!'); pick(JKT_ID);
     })),
+  ];
+}
+// 도트 그림판: 누르거나 끌어서 칠함
+function artEditor(g) {
+  if (!gForm.art) gForm.art = [...(g.art || '0'.repeat(256))];
+  const cv2 = el('canvas', { width: 256, height: 256 });
+  cv2.style.cssText = 'width:256px;height:256px;image-rendering:pixelated;touch-action:none;cursor:crosshair;border:2px solid #4a3d66;align-self:center';
+  const c = cv2.getContext('2d'), preview = emblemImg(0);
+  preview.style.cssText = 'width:48px;height:48px';
+  const draw = () => {
+    gForm.art.forEach((v, i) => {
+      const x = i % ART_SIZE, y = i >> 4;
+      c.fillStyle = v === '0' ? ((x + y) % 2 ? '#2e2542' : '#1a1428') : ART_COL[parseInt(v, 16)];
+      c.fillRect(x * 16, y * 16, 16, 16);
+    });
+    preview.src = artSVG(gForm.art.join(''));
+  };
+  const paint = e => {
+    const r = cv2.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * ART_SIZE), y = Math.floor((e.clientY - r.top) / r.height * ART_SIZE);
+    if (x < 0 || y < 0 || x >= ART_SIZE || y >= ART_SIZE) return;
+    gForm.art[y * ART_SIZE + x] = gForm.color.toString(16); draw();
+  };
+  cv2.onpointerdown = e => { e.preventDefault(); cv2.setPointerCapture(e.pointerId); paint(e); };
+  cv2.onpointermove = e => { if (e.buttons & 1) paint(e); };
+  const palette = el('div', 'tabs', ...ART_COL.map((col, i) => {
+    const b = el('div', { className: 'slot' + (i === gForm.color ? ' picked' : ''), title: i ? '' : '지우개', textContent: i ? '' : '지움', onclick: () => { gForm.color = i; renderWin(); } });
+    b.style.cssText = `width:30px;height:30px;font-size:10px;${i ? 'background:' + col : ''}`;
+    return b;
+  }));
+  draw();
+  const price = g.art ? 0 : ART_PRICE;   // 처음 한 번만 냄
+  return [
+    el('h3', { textContent: '직접 그리기' }),
+    palette, cv2,
+    row(preview, info('미리 보기', price ? `처음 한 번만 ${fmt(price)} G (보유 ${fmt(me.gold)} G)` : '값을 이미 냈어요. 다시 그려도 무료예요.'),
+      btn('모두 지우기', () => { gForm.art.fill('0'); draw(); }, 'gray'),
+      btn('저장하기', () => {
+        const art = gForm.art.join('');
+        if (/^0+$/.test(art)) { sys('그림을 먼저 그려 줘.'); return; }
+        if (me.gold < price) { sys(`골드가 부족해요. ${fmt(ART_PRICE)} G 가 필요해요.`); return; }
+        if (Date.now() - gForm.paying < 3000) return;
+        ask(price ? `${fmt(price)} G 를 내고 이 그림을 길드 로고로 할까?` : '이 그림을 길드 로고로 할까?', () => { gForm.paying = Date.now(); NET.send({ t: 'g_art', art }); });
+      }, 'green', me.gold < price)),
   ];
 }
 const UPGRADE_TEXT = { bag: ['가방 칸', n => `길드원 가방 ${40 + n * 5}칸`], storage: ['창고 칸', n => `길드원 창고 ${40 + n * 10}칸`], members: ['길드 인원', n => `최대 ${30 + n * 5}명`] };
@@ -110,7 +159,12 @@ function myGuildPage(g) {
   return [
     row(emblemImg(g.logo), info(g.name, `Lv.${g.level} · ${g.members.length}/${g.max}명 · 길드 포인트 ${fmt(g.points)}`),
       master ? btn(gForm.picking ? '로고 닫기' : '로고 바꾸기', () => { gForm.picking = !gForm.picking; renderWin(); }, 'gray') : null),
-    master && gForm.picking ? emblemPicker(g.logo, g.logo === JKT_ID, id => NET.send({ t: 'g_logo', logo: id, code: jktCode() })) : null,
+    master && gForm.picking ? [
+      emblemPicker(g.logo, g.logo === JKT_ID, id => NET.send({ t: 'g_logo', logo: id, code: jktCode() })),
+      row(btn(gForm.drawing ? '그림판 닫기' : g.art ? '직접 그리기' : `직접 그리기 (${fmt(ART_PRICE)} G)`, () => { gForm.drawing = !gForm.drawing; gForm.art = null; renderWin(); }),
+        g.art && g.logo !== g.art ? btn('내가 그린 그림으로 (무료)', () => NET.send({ t: 'g_logo', logo: 'art' }), 'gray') : null),
+      gForm.drawing ? artEditor(g) : null,
+    ] : null,
     master ? (() => {
       const i = el('input', { maxLength: 60, value: gForm.notice ?? g.notice, placeholder: '길드 공지' }); i.oninput = () => gForm.notice = i.value;
       return row(i, btn('공지 바꾸기', () => { NET.send({ t: 'g_notice', text: i.value }); gForm.notice = null; }));

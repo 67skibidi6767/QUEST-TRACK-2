@@ -44,7 +44,7 @@ function sendGuild(name) {
   const requests = Object.entries(g.req || {}).map(([uid, r]) => ({ uid, name: r.name, lvl: r.lvl }));
   for (const uid of Object.keys(g.members)) {
     const p = online.get(uid);
-    if (p) send(p, { t: 'guild', g: { name, notice: g.notice, level: guildLevel(g), points: guildPoints(g), logo: g.logo || 0, up: upOf(g), costs: UP_COSTS,
+    if (p) send(p, { t: 'guild', g: { name, art: g.art || '', notice: g.notice, level: guildLevel(g), points: guildPoints(g), logo: g.logo || 0, up: upOf(g), costs: UP_COSTS,
       max: maxMembers(g), master: g.master, me: uid, members, requests: g.master === uid ? requests : [] } });
   }
 }
@@ -472,8 +472,16 @@ function onMessage(p, msg) {
     }
     case 'g_logo': {
       const name = guildOf(p.uid), g = name && guilds[name];
-      if (!g || g.master !== p.uid || !(validLogo(msg.logo, msg.code) || (msg.logo === JKT_ID && g.logo === JKT_ID))) return;
-      g.logo = msg.logo; guildDirty = true; sendGuild(name);
+      const art = msg.logo === 'art' && g && g.art;   // 전에 그려 둔 그림은 다시 무료
+      if (!g || g.master !== p.uid || !(art || validLogo(msg.logo, msg.code) || (msg.logo === JKT_ID && g.logo === JKT_ID))) return;
+      g.logo = art || msg.logo; guildDirty = true; sendGuild(name);
+      break;
+    }
+    case 'g_art': {
+      const name = guildOf(p.uid), g = name && guilds[name], art = String(msg.art || '');
+      if (!g || g.master !== p.uid || !/^[0-9a-f]{256}$/.test(art) || /^0+$/.test(art)) return;
+      const first = !g.art;   // 값은 길드에서 처음 한 번만
+      g.art = g.logo = art; guildDirty = true; send(p, { t: 'g_art_ok', charge: first }); sendGuild(name);
       break;
     }
     case 'g_up': {

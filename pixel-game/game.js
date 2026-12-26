@@ -500,6 +500,7 @@ function onNet(msg) {
   else if (msg.t === 'party') { NET.party = msg.members.length ? msg : null; refreshWins(); }
   else if (msg.t === 'guild') { NET.guild = msg.g; me.perk = msg.g ? { bag: msg.g.up.bag, storage: msg.g.up.storage } : { bag: 0, storage: 0 }; refreshWins(); }
   else if (msg.t === 'g_created') { me.gold -= 1000; sys(`{castle} 길드 "${msg.name}" 를 만들었어요!`); saveGame(); }
+  else if (msg.t === 'g_art_ok') { if (msg.charge) me.gold -= ART_PRICE; gForm.drawing = false; gForm.art = null; sys('{castle} 직접 그린 그림을 길드 로고로 정했어요!'); changed(); }
   else if (msg.t === 'glist') { NET.glist = msg.list; refreshWins(); }
 }
 
