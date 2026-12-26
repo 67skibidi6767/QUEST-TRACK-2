@@ -34,7 +34,7 @@ module.exports = function ({ World, channels, people, send, allPlayers, str, num
     { lv: 10, boss: closest(10), first: ['feet', 'burst', 'feet', 'rain'], second: ['cross'], third: ['charge'] },
     { lv: 40, boss: closest(40), first: ['feet', 'cross', 'burst', 'charge'], second: ['rain', 'ring'], third: ['spiral'] },
     { lv: 70, boss: closest(70), first: ['ring', 'feet', 'cross', 'charge'], second: ['spiral'], third: ['rain', 'burst'] },
-    { lv: 30, boss: bosses[bosses.length - 1], name: '길드 수호룡', hp: 150000, grow: 1.5,
+    { lv: 30, boss: World.MONSTERS.overlord, name: '길드 수호룡', hp: 150000, grow: 1.5,
       first: ['cross', 'feet', 'ring', 'charge'], second: ['spiral', 'burst'], third: ['rain', 'storm'] },
   ];
   const raids = new Set(), cooldown = new Map(), guildCool = new Map();

@@ -1,12 +1,13 @@
 // 출항 장면: 배 타고 나가기 → 바다 건너기 → 도착해서 항구 앞에 내리기
 'use strict';
 let voyage = null;   // { step: 'out' | 'sea' | 'in', t, all, title, ready }
-const DOCK = { x: 120 * 16 + 8, y: 135 * 16 };   // 내리는 곳 (선장 바로 앞)
+// 내리는 곳 (선장 바로 앞)
+const dock = () => me.world === 2 ? { x: 620 * 16 + 8, y: 156 * 16 } : { x: 120 * 16 + 8, y: 135 * 16 };
 const VOY = { out: 3, sea: 2.2, in: 3, fade: .45 };
 
 function startVoyage(title) {
   voyage = { step: 'out', t: 0, all: 0, title, ready: false };
-  Object.assign(me, { x: DOCK.x, y: DOCK.y, dir: 0, mv: 0, riding: false, fishing: null, emoteT: 0, swingT: 0 });
+  Object.assign(me, { ...dock(), dir: 0, mv: 0, riding: false, fishing: null, emoteT: 0, swingT: 0 });
   mouse.down = false; for (const k in keys) keys[k] = false;
   $('hud').classList.add('hidden'); $('tip') && ($('tip').textContent = '');
   SFX.play('portal');
@@ -20,7 +21,7 @@ function updateVoyage(dt) {
   else if (v.step === 'in' && v.t >= VOY.in) {
     voyage = null;
     if (!playing) return;
-    Object.assign(me, { x: DOCK.x, y: DOCK.y, dir: 0, mv: 0 });
+    Object.assign(me, { ...dock(), dir: 0, mv: 0 });
     $('hud').classList.remove('hidden'); updateHud();
     banner('항구 도착', NET.on ? NET.chName : '혼자만의 바다');
   }

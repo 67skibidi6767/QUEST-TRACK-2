@@ -24,8 +24,8 @@ function questList() {
 const trackedQuest = list => list.find(q => q.id === me.track) || list[0];
 
 // ---------- 어디로 가야 하는지 ----------
-const worldOf = (x, y) => x < 240 * TS ? 0 : x >= 342 * TS ? 3 : y < 90 * TS ? 1 : 2;   // 대륙, 하늘섬, 심연, 벚꽃섬
-function npcTarget(id) { const n = NPCS.find(n => n.id === id); return { x: n.x, y: n.y, name: n.name }; }
+const worldOf = (x, y) => x >= World.W2 * TS ? 4 : x < 240 * TS ? 0 : x >= 342 * TS ? 3 : y < 90 * TS ? 1 : 2;   // 대륙, 하늘섬, 심연, 벚꽃섬
+function npcTarget(id) { const all = NPCS.filter(n => n.id === id), n = all.find(n => worldNo(n.x) === worldNo(me.x)) || all[0]; return { x: n.x, y: n.y, name: n.name }; }
 function monTarget(pred, name) {
   let best = null, bd = Infinity;
   for (const m of state.mons) {
@@ -60,6 +60,7 @@ function guideTarget() {
   if (!t) return null;
   const from = worldOf(me.x, me.y), to = worldOf(t.x, t.y);
   if (from === to) return t;
+  if (from === 4 || to === 4) { const c = npcTarget('captain'); return worldNo(c.x) === worldNo(me.x) ? c : null; }   // 다른 세계는 선장에게
   const p = World.PORTALS.find(p => worldOf(p.px, p.py) === from && worldOf(p.to.px, p.to.py) === (from ? 0 : to));
   return p ? { x: p.px, y: p.py, name: p.name } : null;
 }

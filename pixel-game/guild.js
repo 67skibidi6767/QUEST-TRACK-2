@@ -187,7 +187,7 @@ function myGuildPage(g) {
     }),
     el('p', { textContent: '길드 포인트는 길드원이 몬스터를 잡으면 모여요. 업그레이드는 길드장만 할 수 있어요.' }),
     el('h3', { textContent: '길드원' }),
-    g.members.map(m => row(info(`${g.master === m.uid ? '{crown} ' : ''}${m.name}`, `Lv.${m.lvl} · ${m.ch ? '접속 중 (제' + m.ch + '서버)' : '오프라인'}`),
+    g.members.map(m => row(info(`${g.master === m.uid ? '{crown} ' : ''}${m.name}`, `Lv.${m.lvl} · ${m.ch ? `접속 중 (${chLabel(m.ch)})` : '오프라인'}`),
       master && m.uid !== g.me ? btn('내보내기', () => NET.send({ t: 'g_kick', uid: m.uid }), 'gray') : null)),
     btn('길드 탈퇴', () => ask('정말 길드를 나갈까?', () => NET.send({ t: 'g_leave' })), 'gray'),
   ];

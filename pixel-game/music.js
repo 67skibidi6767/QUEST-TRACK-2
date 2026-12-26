@@ -27,7 +27,7 @@
     if (state.mons.some(m => !m.dead && MONS[m.type].boss && m.rx !== undefined && Math.hypot(m.rx - me.x, m.ry - me.y) < 150)) return 'battle';
     if (World.inTown(me.x, me.y)) return 'town';
     const r = World.regionAt(me.x, me.y);
-    return r && ['forest', 'lava', 'abyss'].includes(r.id) ? 'dark' : 'field';
+    return r && ['forest', 'lava', 'abyss', 'swamp', 'chaos'].includes(r.id) ? 'dark' : 'field';
   }
   setInterval(() => {
     if (!ac || ac.state !== 'running') return;

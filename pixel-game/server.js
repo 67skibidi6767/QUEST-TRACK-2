@@ -11,7 +11,8 @@ const World = require('./world.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const GUILD_FILE = process.env.GUILD_FILE || path.join(__dirname, 'guilds.json');
-const CHANNEL_NAMES = ['제1서버', '제2서버', '제3서버'];
+// 뒤의 셋(4~6)은 Lv.100 부터 선장을 통해 가는 두 번째 세계
+const CHANNEL_NAMES = ['제1서버', '제2서버', '제3서버', '제1-2서버', '제2-2서버', '제3-2서버'];
 const MAX_PLAYERS = 20, MAX_PARTY = 6, MAX_GUILD = 30;
 
 const channels = CHANNEL_NAMES.map((name, i) => ({ id: i + 1, name, players: new Map(), state: World.createState() }));
@@ -90,7 +91,7 @@ function cleanItem(it) {
   if (it.gear) {
     const st = {};
     for (const s of ['atk', 'def', 'hp', 'mp', 'str', 'dex', 'int', 'vit', 'luk']) if (it.st && it.st[s]) st[s] = num(it.st[s], 0, 5000) | 0;
-    return { k, gear: 1, slot: str(it.slot, 8), lv: num(it.lv, 1, 100) | 0, rar: num(it.rar, 0, 4) | 0, plus: num(it.plus, 0, 15) | 0, st };
+    return { k, gear: 1, slot: str(it.slot, 8), lv: num(it.lv, 1, 200) | 0, rar: num(it.rar, 0, 4) | 0, plus: num(it.plus, 0, 15) | 0, st };
   }
   return { k, id: str(it.id, 12), n: num(it.n, 1, 9999) | 0 };
 }
@@ -179,7 +180,7 @@ function social(p, msg) {
     case 'duel_lose': return endDuel(p);
     case 'emote': { const e = str(msg.e, 8); if (/^[a-z]+$/.test(e)) broadcast(ch, { t: 'emote', id: p.id, e }); return; }
     case 'rank':
-      ranks[p.uid] = { name: p.name, lvl: num(msg.lvl, 1, 100) | 0, job: str(msg.job, 12), power: num(msg.power, 0, 1e8) | 0, floor: num(msg.floor, 0, 9999) | 0 };
+      ranks[p.uid] = { name: p.name, lvl: num(msg.lvl, 1, 200) | 0, job: str(msg.job, 12), power: num(msg.power, 0, 1e8) | 0, floor: num(msg.floor, 0, 9999) | 0 };
       rankDirty = true; return;
     case 'rank_get': return send(p, { t: 'rank', list: rankList() });
   }
@@ -202,7 +203,7 @@ const uidOf = token => crypto.createHash('sha256').update(token).digest('hex').s
 const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) => send(p, o), str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), leave: p => leave(p), dir: path.dirname(GUILD_FILE) });
 
 // ---------- 웹페이지 보내기 (정해진 파일만) ----------
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/motion.js': 'motion.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/ride.js': 'ride.js', '/motion.js': 'motion.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const countJoined = ch => { let n = 0; for (const p of ch.players.values()) if (p.joined) n++; return n; };
 
@@ -333,7 +334,8 @@ function onMessage(p, msg) {
     p.name = str(msg.name, 10) || '모험가';
     // 비밀 토큰은 그대로 저장하지 않고 해시만 저장
     p.uid = crypto.createHash('sha256').update(str(msg.token, 64) || String(Math.random())).digest('hex').slice(0, 16);
-    p.lvl = num(msg.lvl, 1, 100) | 0;
+    p.lvl = num(msg.lvl, 1, 200) | 0;
+    if (ch.id > 3 && p.lvl < 100) { send(p, { t: 'locked' }); p.socket.end(); return; }
     if (admin.blocked(p)) { send(p, { t: 'banned' }); p.socket.end(); return; }
     const key = nameKey(p.name);
     if (names[key] && names[key] !== p.uid) { send(p, { t: 'taken' }); p.socket.end(); return; }
@@ -362,8 +364,8 @@ function onMessage(p, msg) {
     case 'pos':
       p.x = num(msg.x, 0, World.W * World.TILE, p.x); p.y = num(msg.y, 0, World.H * World.TILE, p.y);
       p.dir = num(msg.dir, 0, 3) | 0; p.mv = msg.mv ? 1 : 0;
-      p.lvl = num(msg.lvl, 1, 100) | 0; p.hp = num(msg.hp, 0, 1e7) | 0; p.maxhp = num(msg.maxhp, 1, 1e7) | 0;
-      p.job = str(msg.job, 10); p.adv = num(msg.adv, 0, 5) | 0; p.dead = !!msg.dead; p.title = str(msg.title, 14); p.mount = str(msg.mount, 8); p.look = str(msg.look, 24);
+      p.lvl = num(msg.lvl, 1, 200) | 0; p.hp = num(msg.hp, 0, 1e7) | 0; p.maxhp = num(msg.maxhp, 1, 1e7) | 0;
+      p.job = str(msg.job, 10); p.adv = num(msg.adv, 0, 5) | 0; p.dead = !!msg.dead; p.title = str(msg.title, 14); p.mount = str(msg.mount, 8); p.look = str(msg.look, 24); p.ride = num(msg.ride, 0, 1e9, 0) | 0;
       break;
     case 'hit': {
       const m = ch.state.mons[msg.mid | 0];
@@ -551,7 +553,7 @@ setInterval(() => {
     const list = [...ch.players.values()].filter(p => p.joined);
     if (!list.length) continue;
     World.updateMonsters(ch.state, list, 0.1, (pid, dmg, mid) => { const q = ch.players.get(pid); if (q) send(q, { t: 'hurt', n: dmg, mid }); });
-    const players = list.map(q => { const g = guildOf(q.uid); return [q.id, q.name, q.job, q.adv, Math.round(q.x), Math.round(q.y), q.dir, q.mv, q.lvl, q.hp, q.maxhp, q.dead ? 1 : 0, q.title, g || '', q.mount, q.look || '']; });
+    const players = list.map(q => { const g = guildOf(q.uid); return [q.id, q.name, q.job, q.adv, Math.round(q.x), Math.round(q.y), q.dir, q.mv, q.lvl, q.hp, q.maxhp, q.dead ? 1 : 0, q.title, g || '', q.mount, q.look || '', q.ride || 0]; });
     // 몬스터는 각 사람 근처에 있는 것만 보냄
     for (const p of list) {
       const mons = [];

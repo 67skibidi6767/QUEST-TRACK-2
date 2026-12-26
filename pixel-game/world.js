@@ -3,11 +3,12 @@
 (function (root) {
   'use strict';
 
-  const TILE = 16, W = 438, H = 180;
+  const TILE = 16, W = 760, H = 180;
+  const W1 = 438, W2 = 480;   // 첫 세계는 0~W1 칸, 두 번째 세계(1-2)는 W2 칸부터. 사이는 먼 바다
   const T = { GRASS: 0, GRASS2: 1, PATH: 2, WATER: 3, TREE: 4, WALL: 5, ROOF: 6, FLOWER: 7,
               SAND: 8, FENCE: 9, ROCK: 10, DOOR: 11, DARK: 12, STONE: 13,
               SNOW: 14, ICE: 15, PINE: 16, ASH: 17, LAVA: 18, BASALT: 19, DUNE: 20, CACTUS: 21,
-              SHALLOW: 22, CORAL: 23, CLOUD: 24, SKY: 25, PILLAR: 26, PLANK: 27, ABYSS: 28, CRYSTAL: 29, FOREST: 30, VOID: 31, BLOCK: 32, PETAL: 33, SAKURA: 34 };
+              SHALLOW: 22, CORAL: 23, CLOUD: 24, SKY: 25, PILLAR: 26, PLANK: 27, ABYSS: 28, CRYSTAL: 29, FOREST: 30, VOID: 31, BLOCK: 32, PETAL: 33, SAKURA: 34, STARGRASS: 35, RUST: 36, SWAMP: 37, CHAOS: 38 };
   const SOLID = new Set([T.WATER, T.TREE, T.WALL, T.ROOF, T.FENCE, T.ROCK, T.DOOR, T.PINE, T.LAVA, T.CACTUS, T.CORAL, T.SKY, T.PILLAR, T.CRYSTAL, T.VOID, T.BLOCK, T.SAKURA]);
 
   // 지역. seed: [x, y, 크기] 대륙에서의 중심, from: 들어오는 입구
@@ -22,11 +23,18 @@
     { id: 'harbor', name: '항구', lv: '안전', ground: T.SAND, alt: T.SAND, block: T.ROCK, road: T.PATH, seed: [124, 140, .5] },
     { id: 'abyss', name: '심연', lv: '93~100', ground: T.ABYSS, alt: T.ABYSS, block: T.CRYSTAL, road: T.DARK, from: [292, 162] },
     { id: 'blossom', name: '벚꽃섬', lv: '26~40', ground: T.PETAL, alt: T.PETAL, block: T.SAKURA, road: T.PATH, from: [356, 90] },
+    // ----- 두 번째 세계: 별의 대륙 (seed2 = 그 대륙에서의 중심) -----
+    { id: 'haven', name: '별빛 항구', lv: '안전', ground: T.SAND, alt: T.SAND, block: T.ROCK, road: T.PATH, seed2: [620, 150, .55], from: [620, 150] },
+    { id: 'crystal', name: '수정 평원', lv: '101~125', ground: T.STARGRASS, alt: T.STARGRASS, block: T.CRYSTAL, road: T.STONE, seed2: [560, 118, 1.05], from: [620, 150] },
+    { id: 'rust', name: '기계 폐허', lv: '126~150', ground: T.RUST, alt: T.RUST, block: T.ROCK, road: T.STONE, seed2: [690, 118, 1.05], from: [620, 150] },
+    { id: 'swamp', name: '유령 늪', lv: '151~175', ground: T.SWAMP, alt: T.SWAMP, block: T.TREE, road: T.PATH, seed2: [558, 52, 1.05], from: [620, 150] },
+    { id: 'chaos', name: '혼돈의 끝', lv: '176~200', ground: T.CHAOS, alt: T.CHAOS, block: T.CRYSTAL, road: T.DARK, seed2: [690, 50, 1.05], from: [620, 150] },
   ];
 
   const TOWN = { x0: 106, y0: 78, x1: 134, y1: 102 };
   const HARBOR = { x0: 106, y0: 123, x1: 134, y1: 140 };
-  const SAFE = [TOWN, HARBOR];
+  const HAVEN = { x0: 604, y0: 138, x1: 636, y1: 162 };   // 두 번째 세계의 마을
+  const SAFE = [TOWN, HARBOR, HAVEN];
   const PLAZA = { x0: 111, y0: 84, x1: 129, y1: 99 };
   const ARENA = { x0: 6, y0: 156, x1: 34, y1: 176 };   // 시련의 탑 (바다 구석의 돌 경기장)
   // 광장의 물건들 (w x h 칸, solid 면 지나갈 수 없음)
@@ -91,10 +99,27 @@
     ['blossom', 'panda', '대나무 판다', 31, 'golem', '#f4f4f4', '#2a2a34', 30],
     ['blossom', 'kitsune', '여우 요괴', 36, 'beast', '#ffffff', '#ff6a3a', 56],
     ['blossom', 'gumiho', '구미호', 40, 'beast', '#ff9a3a', '#fff0e0', 44],
+    ['crystal', 'starling', '별똥 정령', 102, 'ghost', '#8ae8ff', '#ffe04a', 46],
+    ['crystal', 'shardling', '수정 골렘', 110, 'golem', '#6a8aff', '#c0f4ff', 34],
+    ['crystal', 'prism', '무지개 뱀', 118, 'serpent', '#ff8ae0', '#8affc0', 56],
+    ['crystal', 'prismking', '수정 여왕', 125, 'ghost', '#c0f4ff', '#c04aff', 42],
+    ['rust', 'gearbug', '톱니 거미', 127, 'spider', '#a8763a', '#ffd84a', 52],
+    ['rust', 'scrapdog', '고철 사냥개', 135, 'beast', '#7a7a8c', '#ff8a2a', 64],
+    ['rust', 'rustknight', '녹슨 기사', 143, 'skeleton', '#b86a3a', '#4ae8c8', 46],
+    ['rust', 'titan', '고대 병기', 150, 'golem', '#5a5a6a', '#ff3a4a', 34],
+    ['swamp', 'wisp', '늪 도깨비불', 152, 'ghost', '#6affb0', '#2a8a6a', 52],
+    ['swamp', 'toad', '독버섯 괴물', 160, 'mushroom', '#7a3ac8', '#c8ff6a', 40],
+    ['swamp', 'drowned', '늪의 망령', 168, 'skeleton', '#6a9a8a', '#1a3a3a', 48],
+    ['swamp', 'hydra', '히드라', 175, 'serpent', '#3a9a4a', '#ff4a8a', 44],
+    ['chaos', 'chaosbat', '혼돈 박쥐', 177, 'bat', '#c81a4a', '#2a0a1a', 68],
+    ['chaos', 'devourer', '포식자', 186, 'beast', '#2a0a1a', '#ff2a2a', 66],
+    ['chaos', 'herald', '파멸의 사도', 194, 'skeleton', '#1a1a2a', '#ff3a3a', 56],
+    ['chaos', 'chaoslord', '혼돈의 군주', 200, 'dragon', '#14060e', '#ff1a3a', 48],
   ];
-  const BOSSES = new Set(['gumiho', 'king', 'eldwood', 'pharaoh', 'kraken', 'icedragon', 'firedragon', 'thunderbird', 'overlord']);
-  const hpFor = L => Math.round(25 + L * 12 + L * L * 0.8);
-  const atkFor = L => Math.round(4 + L * 3.5 + L * L * 0.045);
+  const BOSSES = new Set(['prismking', 'titan', 'hydra', 'chaoslord', 'gumiho', 'king', 'eldwood', 'pharaoh', 'kraken', 'icedragon', 'firedragon', 'thunderbird', 'overlord']);
+  // Lv.100 을 넘으면 완만하게 올라감 (두 번째 세계)
+  const hpFor = L => L > 100 ? hpFor(100) + (L - 100) * 180 : Math.round(25 + L * 12 + L * L * 0.8);
+  const atkFor = L => L > 100 ? atkFor(100) + (L - 100) * 9 : Math.round(4 + L * 3.5 + L * L * 0.045);
   const xpFor = L => Math.round(7 + L * 4 + L * L * 0.35);
   for (const [region, id, name, lv, shape, c1, c2, spd] of LIST) {
     const boss = BOSSES.has(id);
@@ -129,7 +154,13 @@
       const wx = x + (noise(x / 22, y / 22, 1) - .5) * 20 + (noise(x / 7, y / 7, 2) - .5) * 7;
       const wy = y + (noise(x / 22, y / 22, 3) - .5) * 20 + (noise(x / 7, y / 7, 4) - .5) * 7;
       let id = SEA;
-      if (x < 240) {   // 본대륙
+      if (x >= W2) {   // 별의 대륙
+        if (Math.hypot((wx - 620) / 128, (wy - 92) / 82) < 1) {
+          let best = Infinity;
+          for (const [r, i] of REGIONS.map((r, i) => [r, i]).filter(([r]) => r.seed2)) { const d = Math.hypot(wx - r.seed2[0], wy - r.seed2[1]) / r.seed2[2]; if (d < best) { best = d; id = i; } }
+        }
+        if (x >= HAVEN.x0 - 3 && x <= HAVEN.x1 + 3 && y >= HAVEN.y0 - 3 && y <= HAVEN.y1 + 3) id = byId.haven;
+      } else if (x < 240) {   // 본대륙
         const coast = Math.hypot((wx - 120) / 114, (wy - 90) / 82);
         const bay = Math.hypot((x - 122 + (noise(x / 9, y / 9, 5) - .5) * 8) / 44, (y - 176) / 33);
         if (coast < 1 && bay > 1) {
@@ -186,6 +217,7 @@
       for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) {
         if (regionIdx(x, y) !== ri || regionIdx(x - 5, y) !== ri || regionIdx(x + 5, y) !== ri || regionIdx(x, y - 5) !== ri || regionIdx(x, y + 5) !== ri) continue;
         if (x > TOWN.x0 - 14 && x < TOWN.x1 + 14 && y > TOWN.y0 - 10 && y < TOWN.y1 + 10) continue;
+        if (x > HAVEN.x0 - 10 && x < HAVEN.x1 + 10 && y > HAVEN.y0 - 10) continue;
         cand.push([x, y]);
       }
       const dist = p => Math.hypot(p[0] - from[0], p[1] - from[1]);
@@ -221,8 +253,17 @@
     { id: 'dummy',   name: '허수아비',    ...P(126, 96) },
     { id: 'captain', name: '선장',        ...P(120, 137) },
     { id: 'sailor',  name: '항구 상인',   ...P(112, 130) },
+    // 두 번째 세계 (같은 id 는 같은 일을 함)
+    { id: 'chief',   name: '별의 촌장',   ...P(616, 143) },
+    { id: 'shop',    name: '별빛 상인',   ...P(624, 143) },
+    { id: 'smith',   name: '별빛 대장장이', ...P(611, 148) },
+    { id: 'healer',  name: '별의 치료사', ...P(611, 154) },
+    { id: 'daily',   name: '별빛 게시판지기', ...P(629, 154) },
+    { id: 'keeper',  name: '별빛 창고지기', ...P(629, 148) },
+    { id: 'captain', name: '별바다 선장', ...P(620, 158) },
   ];
   const SPAWN = { x: 120 * TILE + 8, y: 92 * TILE };
+  const SPAWN2 = { x: 620 * TILE + 8, y: 150 * TILE };
   const at = (x, y) => ({ x, y, px: x * TILE + 8, py: y * TILE + 8 });
   const WAYPOINTS = [
     { id: 'grass', name: '새싹마을', ...at(120, 94) }, { id: 'harbor', name: '항구', ...at(120, 128) },
@@ -231,6 +272,9 @@
     { id: 'lava', name: '용암지대', ...at(178, 134) }, { id: 'cloud', name: '구름왕국', ...at(292, 70) },
     { id: 'abyss', name: '심연', ...at(292, 158) },
     { id: 'blossom', name: '벚꽃섬', ...at(362, 93) },
+    { id: 'haven', name: '별빛 항구', ...at(620, 146) }, { id: 'crystal', name: '수정 평원', ...at(560, 118) },
+    { id: 'rust', name: '기계 폐허', ...at(690, 118) }, { id: 'swamp', name: '유령 늪', ...at(558, 52) },
+    { id: 'chaos', name: '혼돈의 끝', ...at(688, 52) },
   ];
   // 관문: 하늘섬과 심연은 여기로 들어감
   const PORTALS = [
@@ -269,6 +313,9 @@
         else if (id === 'cloud') { if (noise(x / 8, y / 8, 15) > .78) t = g = T.SKY; else if (some(.006)) t = T.PILLAR; }
         else if (id === 'abyss') { if (grove > .7 && some(.18)) t = T.CRYSTAL; }
         else if (id === 'blossom') { if (grove > .66 && some(.22)) t = T.SAKURA; else if (some(.008)) t = T.SAKURA; }
+        else if (id === 'crystal' || id === 'chaos') { if (grove > .72 && some(.16)) t = T.CRYSTAL; }
+        else if (id === 'rust') { if (grove > .68 && some(.18)) t = T.ROCK; else if (some(.006)) t = T.PILLAR; }
+        else if (id === 'swamp') { const l = noise(x / 8, y / 8, 16); if (l > .76) t = g = T.SHALLOW; else if (grove > .66 && some(.22)) t = T.TREE; }
         else if (some(.004)) t = T.ROCK;
       }
       // 바닷가는 모래밭
@@ -305,6 +352,7 @@
     road([[120, 102], [118, 114], [121, 126]]);
     road([[292, 74], [286, 74]], 1); road([[292, 70], [292, 46], [306, 30]]);
     road([[30, 90], [33, 90]], 1); road([[356, 90], [362, 90]], 1); road([[362, 90], [388, 90], [410, 70]]); road([[388, 90], [404, 112]]);
+    road([[620, 156], [620, 140], [560, 118], [558, 52], [690, 50], [690, 118], [620, 140]], 1);
     road([[292, 162], [286, 162]], 1); road([[292, 158], [292, 134], [308, 118]]);
 
     // 마을 (네모난 울타리 대신 드문드문)
@@ -335,6 +383,10 @@
     rect(126, 146, 133, 149, T.WALL); rect(128, 143, 131, 145, T.ROOF);
     house(107, 124, 6, 4); house(128, 124, 6, 4);
 
+    // 별빛 항구 (두 번째 세계의 마을)
+    paint(HAVEN.x0 + 6, 140, HAVEN.x1 - 6, 156, T.STONE); paint(618, 156, 622, 172, T.PLANK);
+    house(605, 139, 6, 4); house(630, 139, 6, 4); house(605, 157, 6, 4); house(630, 157, 6, 4);
+
     // 몬스터·비석·관문 자리 비우기
     const clear = (cx, cy, rad) => {
       for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
@@ -344,7 +396,7 @@
       }
     };
     for (const s of SPAWNERS) clear(s[1], s[2], MONSTERS[s[0]].boss ? 6 : 3);
-    for (const w of WAYPOINTS) if (w.id !== 'grass' && w.id !== 'harbor') clear(w.x, w.y, 3);
+    for (const w of WAYPOINTS) if (w.id !== 'grass' && w.id !== 'harbor' && w.id !== 'haven') clear(w.x, w.y, 3);
     for (const p of PORTALS) clear(p.x, p.y, 3);
     World.ground = ground;
     return m;
@@ -471,7 +523,7 @@
     }
   }
 
-  const World = { TILE, W, H, T, SOLID, REGIONS, TOWN, HARBOR, MONSTERS, SPAWNERS, NPCS, SPAWN, WAYPOINTS, PLAZA, ARENA, PROPS, PORTALS, regionMap,
+  const World = { TILE, W, W1, W2, H, SPAWN2, HAVEN, T, SOLID, REGIONS, TOWN, HARBOR, MONSTERS, SPAWNERS, NPCS, SPAWN, WAYPOINTS, PLAZA, ARENA, PROPS, PORTALS, regionMap,
                   rng, makeMap, tileAt, walkable, inTown, regionAt, createState, killMonster, updateMonsters };
   if (typeof module !== 'undefined' && module.exports) module.exports = World;
   else root.World = World;

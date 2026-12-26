@@ -175,6 +175,7 @@ vary(T_.ABYSS, [48, 49, 50], flat('#241a38', ['#38285a', '#140c24', '#8a3ac8'], 
 vary(T_.CRYSTAL, [51], (g, r) => { flat('#241a38', ['#38285a'])(g, r); for (let i = 0; i < 13; i++) { const w = i < 5 ? i : Math.max(0, 12 - i) / 1.4 | 0; g.fillStyle = OUT; g.fillRect(7 - w, i + 1, w * 2 + 2, 1); g.fillStyle = '#c04aff'; g.fillRect(8 - w, i + 1, w, 1); g.fillStyle = '#ff8ad8'; g.fillRect(8, i + 1, w, 1); } });
 const MINI_COL = ['#5fae4e', '#529a43', '#d4b27c', '#3b7fd9', '#2e7432', '#b9844f', '#c4463a', '#7cc46a', '#e0cc98', '#8a5a2e', '#88889a', '#5a3519', '#3b3050', '#b0afb8',
   '#eef4fa', '#b8e0f4', '#2a6a52', '#5a4a4a', '#e8531a', '#38303a', '#e8c070', '#3a9a4a', '#6cc4d8', '#e0608a', '#f4f2ff', '#5a94e8', '#ffffff', '#b88850', '#241a38', '#c04aff', '#3c7a3e'];
+MINI_COL[World.T.STARGRASS] = '#4a5ab0'; MINI_COL[World.T.RUST] = '#9a6a4a'; MINI_COL[World.T.SWAMP] = '#3a6a52'; MINI_COL[World.T.CHAOS] = '#4a1a2a';
 MINI_COL[World.T.PETAL] = '#a8d488'; MINI_COL[World.T.SAKURA] = '#ff9ac8';
 
 // =====================================================================
@@ -202,6 +203,10 @@ const DECO = {
 vary(T_.PETAL, [61, 62, 63], (g, r) => { flat('#8cc870', ['#9cd880', '#7ab862'], 20)(g, r); noise(g, r, ['#ffc0da', '#ffe0ee', '#ff9ac8'], 9); });
 DECO[T_.SAKURA] = [tree('#a83a6a', '#f07aa8', '#ffc0da'), tree('#b0487a', '#ff90bc', '#ffe0ee')];
 vary(T_.SAKURA, [64], (g, r) => { flat('#8cc870', ['#9cd880'])(g, r); disc(g, 7.5, 6.5, 6.8, '#a83a6a', '#ffc0da', '#f07aa8'); });
+vary(T_.STARGRASS, [71, 72, 73], (g, r) => { flat('#3a4a90', ['#46589e', '#2e3c7a'], 20)(g, r); noise(g, r, ['#ffffff', '#8ae8ff', '#ffe04a'], 4); });
+vary(T_.RUST, [74, 75, 76], (g, r) => { flat('#8a5c44', ['#9a6a4a', '#6a4434', '#c8803a'], 26)(g, r); g.fillStyle = '#5a5a6a'; g.fillRect(r() * 12 | 0, r() * 14 | 0, 3, 2); });
+vary(T_.SWAMP, [77, 78, 79], flat('#355a48', ['#406a54', '#28463a', '#6a8a3a'], 28));
+vary(T_.CHAOS, [80, 81, 82], (g, r) => { flat('#2e1420', ['#3c1a2a', '#1c0a12'], 22)(g, r); g.fillStyle = '#c81a3a'; const x = r() * 10 | 0, y = r() * 12 | 0; g.fillRect(x, y, 3, 1); g.fillRect(x + 3, y + 1, 2, 1); });
 vary(T_.VOID, [52, 53], flat('#0c0814', ['#1a1030', '#4a2a6a'], 7));
 
 // =====================================================================
@@ -209,7 +214,7 @@ vary(T_.VOID, [52, 53], flat('#0c0814', ['#1a1030', '#4a2a6a'], 7));
 // =====================================================================
 const BLEND = {   // 숫자가 큰 땅이 작은 땅 위로 번짐
   [T_.WATER]: 1, [T_.LAVA]: 1, [T_.SKY]: 1, [T_.VOID]: 1, [T_.SHALLOW]: 2, [T_.ICE]: 3, [T_.BASALT]: 3, [T_.SAND]: 4, [T_.DUNE]: 5,
-  [T_.ASH]: 6, [T_.ABYSS]: 6, [T_.DARK]: 6, [T_.GRASS]: 7, [T_.PETAL]: 7.5, [T_.GRASS2]: 7, [T_.FLOWER]: 7, [T_.FOREST]: 8, [T_.SNOW]: 9, [T_.CLOUD]: 9, [T_.PATH]: 4.5,
+  [T_.ASH]: 6, [T_.ABYSS]: 6, [T_.DARK]: 6, [T_.STARGRASS]: 7.2, [T_.RUST]: 6.5, [T_.SWAMP]: 8, [T_.CHAOS]: 6.8, [T_.GRASS]: 7, [T_.PETAL]: 7.5, [T_.GRASS2]: 7, [T_.FLOWER]: 7, [T_.FOREST]: 8, [T_.SNOW]: 9, [T_.CLOUD]: 9, [T_.PATH]: 4.5,
 };
 const edgeCache = {};
 function getEdge(type, dir, v) {   // dir: 0 위, 1 오른쪽, 2 아래, 3 왼쪽

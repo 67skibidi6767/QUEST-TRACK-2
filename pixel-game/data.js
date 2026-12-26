@@ -2,8 +2,9 @@
 'use strict';
 
 const MAX_LEVEL = 100;
+const MAX_LEVEL2 = 200;   // 두 번째 세계에 다녀오면
 // 레벨업에 필요한 경험치 = 그 레벨 몬스터 1마리 경험치 x 잡아야 할 마릿수 (레벨이 높을수록 많아짐)
-const needXp = l => Math.round((7 + l * 4 + l * l * .35) * (4 + l * 1.15));
+const needXp = l => Math.round((7 + l * 4 + l * l * .35) * (l > 100 ? 119 + (l - 100) * .3 : 4 + l * 1.15));
 const STAT_PER_LEVEL = 2;
 // 레벨 차이가 크면 경험치가 줄어듦 (센 몬스터 얹혀 잡기, 약한 몬스터 반복 잡기 방지)
 const xpRate = (my, mon) => mon > my + 8 ? Math.max(.15, 1 - (mon - my - 8) * .06) : my > mon + 8 ? Math.max(.1, 1 - (my - mon - 8) * .08) : 1;
@@ -69,7 +70,7 @@ const RARITY = [
   { name: '전설', col: '#ffb02a', mul: 2.3, lines: 4 },
 ];
 const SLOTS = { weapon: '무기', helmet: '투구', armor: '갑옷', boots: '신발', ring: '반지', neck: '목걸이' };
-const GEAR_PREFIX = [[1, '낡은'], [10, '튼튼한'], [20, '강철'], [35, '미스릴'], [50, '서리'], [65, '화염'], [80, '천공'], [93, '심연']];
+const GEAR_PREFIX = [[1, '낡은'], [10, '튼튼한'], [20, '강철'], [35, '미스릴'], [50, '서리'], [65, '화염'], [80, '천공'], [93, '심연'], [105, '별빛'], [130, '강철심장'], [155, '영혼'], [180, '혼돈']];
 const prefixFor = lv => GEAR_PREFIX.filter(p => lv >= p[0]).pop()[1];
 const STACK = {
   potion:   { name: '빨간 포션',     type: 'use', hp: .3,  price: 20,  icon: 'potion', col: '#ff4040' },
@@ -139,7 +140,7 @@ const TUTORIAL = [
 // ---------- 메인 퀘스트 (지역마다 3개) ----------
 const MAIN_QUESTS = [];
 (function () {
-  const order = ['grass', 'forest', 'desert', 'water', 'snow', 'lava', 'cloud', 'abyss'];
+  const order = ['grass', 'forest', 'desert', 'water', 'snow', 'lava', 'cloud', 'abyss', 'crystal', 'rust', 'swamp', 'chaos'];
   for (const reg of order) {
     const mons = Object.values(World.MONSTERS).filter(m => m.region === reg);
     const rn = World.REGIONS.find(r => r.id === reg).name;

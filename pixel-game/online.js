@@ -67,7 +67,7 @@ function raidHit(m, d, crit) {
 function leaveRaid() {
   if (!raid) return;
   raid = null;
-  if (me && !me.dead) { me.x = SPAWN.x; me.y = SPAWN.y; }
+  if (me && !me.dead) { me.x = home().x; me.y = home().y; }
 }
 
 function onlineNet(msg) {
@@ -82,7 +82,7 @@ function onlineNet(msg) {
     if (msg.item && validItem(msg.item)) giveBack(stripK(msg.item));
     me.gold += msg.gold; SFX.play('item'); saveGame(); refreshWins();
   } else if (msg.t === 'r_enter') {
-    closeAll(); tower = null; me.riding = false; me.fishing = null; drops = []; pets = []; projs = []; timers = [];
+    closeAll(); tower = null; me.seat = 0; me.riding = false; me.fishing = null; drops = []; pets = []; projs = []; timers = [];
     me.x = ARENA_C.x + rand(-40, 40); me.y = ARENA_C.y + 70; me.hp = stats().maxhp;
     raid = { rx: ARENA_C.x, ry: ARENA_C.y - 50, hp: 0, maxhp: 1, tele: [], flash: 0, phase: 1, grow: 1, room: msg.guild ? 3 : 0, mobs: new Map(), name: msg.name };
     banner(msg.guild ? '길드 보스' : '보스 던전', msg.name); SFX.play('boss');

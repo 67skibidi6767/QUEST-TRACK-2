@@ -22,7 +22,7 @@ function manageNet(msg) {
     if (msg.gold) { me.gold += msg.gold; got.push(`${fmt(msg.gold)} G`); }
     if (STACK[msg.id] && msg.n) { giveBack({ id: msg.id, n: msg.n }); got.push(`${STACK[msg.id].name} x${msg.n}`); }
     if (msg.lvl) {
-      const up = Math.min(msg.lvl, MAX_LEVEL - me.lvl);
+      const up = Math.min(msg.lvl, levelCap() - me.lvl);
       if (up > 0) { me.lvl += up; me.pt += up * STAT_PER_LEVEL; me.sp += up; me.xp = 0; got.push(`레벨 +${up}`); matchQuestsToLevel(); }
     }
     if (got.length) { sys(`{gift} 관리자 선물: ${got.join(', ')}`); SFX.play('rare'); changed(); }
@@ -61,7 +61,7 @@ WINDOWS.admin = () => {
     d.players.map(p => {
       const mine = p.name === me.name && p.role === NET.role, can = !mine && p.role !== 'owner' && (owner || p.role !== 'sub');
       const act = (label, cmd, cls) => btn(label, () => adm(cmd, { uid: p.uid }), cls);
-      return row(info(`${p.name}${p.role ? p.role === 'owner' ? ' (관리자)' : ' (부관리자)' : ''}`, `Lv.${p.lvl} · 제${p.ch}서버${p.muted ? ' · 채팅 금지' : ''}`),
+      return row(info(`${p.name}${p.role ? p.role === 'owner' ? ' (관리자)' : ' (부관리자)' : ''}`, `Lv.${p.lvl} · ${chLabel(p.ch)}${p.muted ? ' · 채팅 금지' : ''}`),
         owner && !mine ? act('가기', 'goto', 'blue') : null, owner && !mine ? act('부르기', 'bring', 'blue') : null,
         can ? act(p.muted ? '채팅 풀기' : '채팅 금지', p.muted ? 'unmute' : 'mute', 'gray') : null,
         can ? btn('킥', () => ask(`${p.name}님을 내보낼까요?`, () => adm('kick', { uid: p.uid })), 'gray') : null,

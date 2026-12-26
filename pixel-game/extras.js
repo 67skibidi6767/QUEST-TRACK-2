@@ -21,6 +21,9 @@ function weatherNow() {
   const reg = World.regionAt(me.x, me.y); if (!reg) return '';
   const slot = Math.floor(Date.now() / 180000), k = ((slot * 7919 + reg.id.length * 131 + reg.id.charCodeAt(0) * 37) % 100 + 100) % 100;
   if (reg.id === 'blossom') return 'petal';
+  if (reg.id === 'haven') return '';
+  if (reg.id === 'swamp' || reg.id === 'chaos') return k < 40 ? 'fog' : '';
+  if (reg.id === 'rust') return k < 30 ? 'ash' : '';
   if (reg.id === 'snow') return k < 70 ? 'snow' : '';
   if (reg.id === 'desert') return k < 30 ? 'sand' : '';
   if (reg.id === 'lava') return k < 50 ? 'ash' : '';
@@ -118,7 +121,7 @@ function readBackup(code) {
     code = code.trim(); if (!code.startsWith('PX1.')) return null;
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.slice(4)), c => c.charCodeAt(0))));
     const s = d.save;
-    if (!s || typeof s.name !== 'string' || !s.name.trim() || s.name.length > 10 || !CLASSES[s.job] || !(s.lvl >= 1 && s.lvl <= MAX_LEVEL) || !Array.isArray(s.inv)) return null;
+    if (!s || typeof s.name !== 'string' || !s.name.trim() || s.name.length > 10 || !CLASSES[s.job] || !(s.lvl >= 1 && s.lvl <= MAX_LEVEL2) || !Array.isArray(s.inv)) return null;
     return d;
   } catch { return null; }
 }

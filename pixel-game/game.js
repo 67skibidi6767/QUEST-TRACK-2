@@ -37,7 +37,7 @@ function newChar(name) {
     inv: [{ id: 'potion', n: 10 }, { id: 'mana', n: 3 }], equip: { weapon: makeGear('weapon', 1, 0) }, storage: [],
     skills: {}, bar: [null, null, null, null, null, null],
     tut: 0, tutN: 0, mq: 0, mqOn: false, mqN: 0, daily: null, attend: { last: '', n: 0 },
-    count: { kills: 0, elites: 0, bosses: 0, maxPlus: 0, fish: 0, gather: 0, craft: 0, duelWin: 0 }, pet: null, petLv: {}, mount: null, mounts: [], towerBest: 0, escrow: { items: [], gold: 0 }, dex: {}, ach: [], title: '', wp: ['grass'],
+    count: { kills: 0, elites: 0, bosses: 0, maxPlus: 0, fish: 0, gather: 0, craft: 0, duelWin: 0 }, pet: null, petLv: {}, mount: null, mounts: [], w2: false, towerBest: 0, escrow: { items: [], gold: 0 }, dex: {}, ach: [], title: '', wp: ['grass'],
     perk: { bag: 0, storage: 0 }, events: {}, look: { dye: '', hat: '' }, dyes: [], hats: [], house: { owned: {}, placed: [], rest: 0 }, pending: {} };
 }
 function saveGame() {
@@ -227,7 +227,7 @@ function die() {
 }
 function respawn() {
   const st = stats();
-  Object.assign(me, { dead: false, hp: st.maxhp, mp: st.maxmp, x: SPAWN.x, y: SPAWN.y, dir: 0 });
+  Object.assign(me, { dead: false, hp: st.maxhp, mp: st.maxmp, x: home().x, y: home().y, dir: 0 });
   $('deadMsg').classList.add('hidden');
 }
 
@@ -269,12 +269,12 @@ function onKill(type, x, y, elite, share) {
   checkAchievements();
 }
 function gainXp(n, x, y) {
-  if (me.lvl >= MAX_LEVEL) return;
+  if (me.lvl >= levelCap()) return;
   me.xp += n;
   floatText(x ?? me.x, (y ?? me.y) - 28, `+${fmt(n)} XP`, '#ffe46a', .9);
   let up = 0;
-  while (me.lvl < MAX_LEVEL && me.xp >= needXp(me.lvl)) { me.xp -= needXp(me.lvl); me.lvl++; up++; me.pt += STAT_PER_LEVEL; me.sp++; }
-  if (me.lvl >= MAX_LEVEL) me.xp = 0;
+  while (me.lvl < levelCap() && me.xp >= needXp(me.lvl)) { me.xp -= needXp(me.lvl); me.lvl++; up++; me.pt += STAT_PER_LEVEL; me.sp++; }
+  if (me.lvl >= levelCap()) me.xp = 0;
   if (up) {
     SFX.play('levelup');
     const st = stats(); me.hp = st.maxhp; me.mp = st.maxmp;
@@ -417,6 +417,7 @@ function connect(ch) {
         updateSrvBtn(); resolve();
       } else if (msg.t === 'full') reject(new Error('full'));
       else if (msg.t === 'banned') reject(new Error('banned'));
+      else if (msg.t === 'locked') reject(new Error('locked'));
       else if (msg.t === 'taken') reject(new Error('taken'));
       else if (ok && NET.ws === ws) onNet(msg);
     };
@@ -445,7 +446,7 @@ async function reconnect(ch) {
 function sendPos() {
   NET.sentAt = Date.now();
   NET.send({ t: 'pos', x: Math.round(me.x), y: Math.round(me.y), dir: me.dir, mv: me.mv, lvl: me.lvl, job: me.job, adv: me.adv,
-    hp: Math.ceil(me.hp), maxhp: stats().maxhp, dead: me.dead, title: me.title, mount: me.riding ? me.mount : '', look: lookKey(me.look) });
+    hp: Math.ceil(me.hp), maxhp: stats().maxhp, dead: me.dead, title: me.title, mount: me.riding ? me.mount : '', look: lookKey(me.look), ride: me.seat || 0 });
 }
 function goOffline() {
   NET.retry = null;
@@ -456,15 +457,17 @@ function goOffline() {
   updateSrvBtn(); refreshWins();
 }
 function updateSrvBtn() { delete $('srvBtn').dataset.t; setRich($('srvBtn'), NET.on ? `{globe} ${NET.chName} (나가기)` : '{globe} 혼자 하기 (나가기)'); }
-async function travel(ch) {
+async function travel(ch, world = ch ? (ch.id > 3 ? 2 : 1) : me.world) {
+  if (world === 2 && !me.w2 && me.lvl < MAX_LEVEL) return sys('별의 대륙은 Lv.100 부터 갈 수 있어요.');
   if (voyage) return;
   closeAll(); saveGame();
   goOffline(); tower = null; projs = []; drops = []; pets = []; timers = [];
-  startVoyage(ch ? ch.name : '혼자만의 바다');   // 항해 장면 (voyage.js)
+  me.world = world; me.seat = 0; if (world === 2) me.w2 = true;
+  startVoyage(ch ? ch.name : world === 2 ? '별의 대륙' : '혼자만의 바다');   // 항해 장면 (voyage.js)
   const trip = voyage;
   if (ch) {
     sys(`{ship} ${ch.name}(으)로 항해 중...`);
-    try { await connect(ch); } catch (e) { sys(e.message === 'taken' ? '그 이름은 다른 사람이 쓰고 있어요.' : e.message === 'banned' ? '그 서버에는 들어갈 수 없어요.' : e.message === 'full' ? '그 서버는 꽉 찼어요.' : '항해에 실패했어요. 혼자 모드로 계속해요.'); }
+    try { await connect(ch); } catch (e) { sys(e.message === 'taken' ? '그 이름은 다른 사람이 쓰고 있어요.' : e.message === 'banned' ? '그 서버에는 들어갈 수 없어요.' : e.message === 'full' ? '그 서버는 꽉 찼어요.' : e.message === 'locked' ? '별의 대륙은 Lv.100 부터 갈 수 있어요.' : '항해에 실패했어요. 혼자 모드로 계속해요.'); }
   } else sys('{ship} 혼자만의 바다로 왔어요.');
   trip.ready = true;
 }
@@ -475,13 +478,13 @@ function onNet(msg) {
   if (msg.t === 's') {
     const seen = new Set();
     for (const a of msg.p) {
-      const [id, name, job, adv, x, y, dir, mv, lvl, hp, maxhp, dead, title, guild, mount, look] = a;
+      const [id, name, job, adv, x, y, dir, mv, lvl, hp, maxhp, dead, title, guild, mount, look, ride] = a;
       if (id === NET.id) continue;
       seen.add(id);
       let o = NET.others.get(id);
       if (!o) { o = { id, rx: x, ry: y, anim: 0, bubble: '', bubbleT: 0 }; NET.others.set(id, o); }
       if (Math.hypot(o.rx - x, o.ry - y) > 300) { o.rx = x; o.ry = y; }
-      Object.assign(o, { name, job: CLASSES[job] ? job : 'novice', adv, x, y, dir, mv, lvl, hp, maxhp, dead: !!dead, title, guild, mount, look });
+      Object.assign(o, { name, job: CLASSES[job] ? job : 'novice', adv, x, y, dir, mv, lvl, hp, maxhp, dead: !!dead, title, guild, mount, look, ride });
     }
     for (const id of [...NET.others.keys()]) if (!seen.has(id)) NET.others.delete(id);
     for (const a of msg.m) {
@@ -518,7 +521,9 @@ function onNet(msg) {
 // 업데이트
 // =====================================================================
 function canStand(x, y) {
-  for (const [ox, oy] of [[-5, -4], [5, -4], [-5, 0], [5, 0]]) if (!World.walkable(state.map, x + ox, y + oy)) return false;
+  if (worldNo(x) !== worldNo(me.x) || (worldNo(x) === 1 && x > World.W1 * TS - 8)) return false;   // 헤엄쳐서 다른 세계로는 못 감
+  const ski = me.riding && me.mount === 'ski';
+  for (const [ox, oy] of [[-5, -4], [5, -4], [-5, 0], [5, 0]]) if (!World.walkable(state.map, x + ox, y + oy) && !(ski && onWater(x + ox, y + oy))) return false;
   return true;
 }
 function aimMouse() {
@@ -537,18 +542,21 @@ function updatePlayer(dt) {
   if (keys.KeyD || keys.ArrowRight) vx++;
   if (keys.KeyW || keys.ArrowUp) vy--;
   if (keys.KeyS || keys.ArrowDown) vy++;
+  if (me.seat) vx = vy = 0;   // 얻어 탄 동안은 운전자를 따라감
   me.mv = vx || vy ? 1 : 0;
   if (me.mv) {
     const l = Math.hypot(vx, vy); vx /= l; vy /= l;
     me.aimX = vx; me.aimY = vy;
     me.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
     const wading = World.tileAt(state.map, me.x, me.y) === T.SHALLOW;
-    const sp = (me.riding ? MOUNTS[me.mount].speed : me.buffT > 0 ? 100 : 82) * (wading ? .8 : 1);
+    const ride = me.riding && MOUNTS[me.mount];
+    const sp = ride && ride.water ? (onWater() ? ride.speed : ride.land) : (ride ? ride.speed : me.buffT > 0 ? 100 : 82) * (wading ? .8 : 1);
     if (canStand(me.x + vx * sp * dt, me.y)) me.x += vx * sp * dt;
     if (canStand(me.x, me.y + vy * sp * dt)) me.y += vy * sp * dt;
     me.anim += dt;
     tutEvent('move', sp * dt);
   }
+  updateRide();
   if (mouse.down) { aimMouse(); attack(); }
   else if (keys.Space || keys.KeyJ) attack();
 
@@ -744,7 +752,8 @@ function render() {
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = OUT; ctx.fillRect(0, 0, cv.width, cv.height);
   const cx = playing ? me.x : SPAWN.x + Math.sin(now * .05) * 1400, cy = playing ? me.y - 8 : SPAWN.y + Math.cos(now * .037) * 900;
-  camX = clamp(cx - VW / 2, 0, Math.max(0, MW * TS - VW));
+  const [bx, bw] = worldBox(worldNo(cx));
+  camX = clamp(cx - VW / 2, bx * TS, Math.max(bx * TS, (bx + bw) * TS - VW));
   camY = clamp(cy - VH / 2, 0, Math.max(0, MH * TS - VH));
   if (playing) { const [qx, qy] = MOTION.offset(); camX += qx; camY += qy; }
   camX = Math.round(camX * S) / S; camY = Math.round(camY * S) / S;
@@ -833,15 +842,25 @@ function render() {
     if (o.bubbleT > 0) labels.push({ x, y: y - 33, bubble: o.bubble });
   };
   for (const o of NET.others.values()) if (vis(o.rx, o.ry)) ents.push([o.ry, () => {
-    if (o.mount) drawMount(o.mount, o.rx, o.ry, o.dir === 1 ? -1 : 1, o.mv);
-    drawChar(o.job, o.adv, o.rx, o.ry - (o.mount ? 9 : 0), o.dir, o.mount ? 0 : o.mv, o.anim, o.dead ? .35 : 1, !o.mount, o.swingT, o.swingA, o.hand, parseLook(o.look));
+    const driver = o.ride && (o.ride === NET.id ? me : NET.others.get(o.ride));
+    if (driver) { labels.push({ x: o.rx, y: o.ry - 30 - 8 * (passengersOf(o.ride).indexOf(o.id) + 1), text: o.name, col: '#8fd8ff', small: true }); return; }   // 그림은 운전자 쪽에서
+    if (isVehicle(o.mount)) drawRidden(o, o.mount, o.rx, o.ry);
+    else {
+      if (o.mount) drawMount(o.mount, o.rx, o.ry, o.dir === 1 ? -1 : 1, o.mv);
+      drawChar(o.job, o.adv, o.rx, o.ry - (o.mount ? 9 : 0), o.dir, o.mount ? 0 : o.mv, o.anim, o.dead ? .35 : 1, !o.mount, o.swingT, o.swingA, o.hand, parseLook(o.look));
+    }
     const inParty = NET.party && NET.party.members.includes(o.id);
     nameLabel(o, o.rx, o.ry, inParty ? '#7fe088' : '#8fd8ff', o.hp / (o.maxhp || 1));
   }]);
   if (playing) ents.push([me.y, () => {
-    if (me.riding) drawMount(me.mount, me.x, me.y, me.dir === 1 ? -1 : 1, me.mv);
-    drawChar(me.job, me.adv, me.x, me.y - (me.riding ? 9 : 0), me.dir, me.riding ? 0 : me.mv, me.anim, me.dead ? .35 : me.hurtT > 0 && Math.floor(now * 20) % 2 ? .45 : 1, !me.riding && !me.fishing, me.swingT, me.swingA, me.hand, parseLook(lookKey(me.look)));
+    if (me.seat) { labels.push({ x: me.x, y: me.y - 30 - 8 * (passengersOf(me.seat).indexOf(NET.id) + 1), text: me.name, col: '#ffffff', small: true }); return; }
+    const car = me.riding && isVehicle(me.mount);
+    if (car) drawRidden(me, me.mount, me.x, me.y);
+    else if (me.riding) drawMount(me.mount, me.x, me.y, me.dir === 1 ? -1 : 1, me.mv);
+    if (!car) drawChar(me.job, me.adv, me.x, me.y - (me.riding ? 9 : 0), me.dir, me.riding ? 0 : me.mv, me.anim, me.dead ? .35 : me.hurtT > 0 && Math.floor(now * 20) % 2 ? .45 : 1, !me.riding && !me.fishing, me.swingT, me.swingA, me.hand, parseLook(lookKey(me.look)));
     nameLabel({ lvl: me.lvl, name: me.name, title: me.title, guild: NET.guild && NET.guild.name, bubble: me.bubble, bubbleT: me.bubbleT }, me.x, me.y, '#ffffff');
+    const seat = boardable();
+    if (seat) labels.push({ x: seat.rx, y: seat.ry - 40, text: '[E] 같이 타기', col: '#ffffff', small: true });
     const n = !me.dead && nearNpc();
     if (n && n.id !== 'dummy') labels.push({ x: n.x, y: n.y - 30, text: '[E] 말 걸기', col: '#ffffff', small: true });
   }]);
@@ -928,8 +947,9 @@ function render() {
 }
 
 function drawMap(g, w, h, full) {
-  const sw = full ? MW : 96, sh = full ? MH : 72, k = w / sw;
-  const ox = full ? 0 : clamp(me.x / TS - sw / 2, 0, MW - sw), oy = full ? 0 : clamp(me.y / TS - sh / 2, 0, MH - sh);
+  const [bx, bw] = worldBox(worldNo(me.x));
+  const sw = full ? bw : 96, sh = full ? MH : 72, k = w / sw;
+  const ox = full ? bx : clamp(me.x / TS - sw / 2, bx, bx + bw - sw), oy = full ? 0 : clamp(me.y / TS - sh / 2, 0, MH - sh);
   g.imageSmoothingEnabled = false; g.fillStyle = OUT; g.fillRect(0, 0, w, h);
   g.drawImage(miniBase, ox, oy, sw, sh, 0, 0, w, h);
   const dot = (x, y, col, s) => { g.fillStyle = col; g.fillRect((x / TS - ox) * k - s / 2, (y / TS - oy) * k - s / 2, s, s); };

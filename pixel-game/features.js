@@ -99,8 +99,8 @@ function drawMount(id, x, y, face, moving) {
   for (const [i, lx] of [-9, -5, 3, 7].entries()) { const h = 6 - ((i + step) % 2 ? 2 : 0) * (moving ? 1 : 0); R(lx, -1, 3, h, OUT); R(lx + 1, -1, 1, h - 1, m.body); }
 }
 function toggleMount() {
-  if (me.dead) return;
-  if (me.riding) { me.riding = false; return; }
+  if (me.dead || leaveSeat()) return;
+  if (me.riding) { if (me.mount === 'ski' && onWater()) return sys('땅 가까이에서 내려 줘.'); me.riding = false; return; }
   if (!me.mount) { openWin('pet'); sys('먼저 탈것을 사야 해요.'); return; }
   if (me.combatT > 0) { sys('싸우는 중에는 탈 수 없어요.'); return; }
   me.riding = true; me.fishing = null; SFX.play('dash');
@@ -139,6 +139,8 @@ function interact() {
     } else floatText(me.x, me.y - 28, '너무 일찍 당겼어', '#c9bfe0');
     return;
   }
+  if (leaveSeat() || boardSeat()) return;
+  if (me.riding && me.mount === 'ski' && onWater()) return sys('낚시는 수상스키에서 내려서 해 줘.');
   const n = nearNode();
   if (n) {
     n.back = now + 45; const q = 1 + (Math.random() < .35 ? 1 : 0);
@@ -187,7 +189,7 @@ function enterTower() {
 }
 function leaveTower(msg) {
   if (!tower) return;
-  tower = null; drops = []; if (!me.dead) { me.x = SPAWN.x; me.y = SPAWN.y; }
+  tower = null; drops = []; if (!me.dead) { me.x = home().x; me.y = home().y; }
   if (msg) sys(msg);
 }
 function updateTower(dt) {
@@ -307,7 +309,7 @@ function updateFeatures(dt) {
     else if (f.bite > 0) { f.bite -= dt; if (f.bite <= 0) { f.wait = rand(2, 5); floatText(f.x, f.y - 8, '놓쳤다', '#c9bfe0'); } }
     else { f.wait -= dt; if (f.wait <= 0) { f.bite = 1.1; SFX.play('potion'); } }
   }
-  if (me.riding && (me.swingT > 0 || me.combatT > 0 || me.dead)) me.riding = false;
+  if (me.riding && (me.swingT > 0 || me.combatT > 0 || me.dead) && !(me.mount === 'ski' && onWater())) me.riding = false;
   if (me.pet) {
     const tx = me.x - (me.aimX >= 0 ? 16 : -16), ty = me.y + 2, d = Math.hypot(tx - follower.x, ty - follower.y);
     if (d > 260) { follower.x = tx; follower.y = ty; }
@@ -345,9 +347,9 @@ Object.assign(WINDOWS, {
     if (!NET.on) return ['{people} 교류', el('p', { textContent: '서버에 접속하면 다른 사람과 거래, 결투, 파티를 할 수 있어요.' })];
     const friends = NET.friends || [], isFriend = o => friends.some(x => x.pid === o.id);
     return ['{people} 교류', el('h3', { textContent: `친구 (${friends.length}/30)` }),
-      friends.length ? friends.slice().sort((a, b) => !a.ch - !b.ch).map(x => row(info(x.name, `Lv.${x.lvl} · ${x.ch ? `제${x.ch}서버에 접속 중` : '접속 안 함'}`, x.ch ? '#7fe088' : '#8a82a0'),
+      friends.length ? friends.slice().sort((a, b) => !a.ch - !b.ch).map(x => row(info(x.name, `Lv.${x.lvl} · ${x.ch ? `${chLabel(x.ch)}에 접속 중` : '접속 안 함'}`, x.ch ? '#7fe088' : '#8a82a0'),
         x.ch ? btn('귓속말', () => { closeAll(); const inp = $('chatIn'); inp.value = `/w ${x.name} `; inp.focus(); }) : null,
-        x.ch && x.ch !== NET.ch ? btn('따라가기', () => travel({ id: x.ch, name: `제${x.ch}서버` }), 'blue') : null,
+        x.ch && x.ch !== NET.ch && (x.ch <= 3 || me.w2) ? btn('따라가기', () => travel({ id: x.ch, name: chLabel(x.ch) }), 'blue') : null,
         btn('삭제', () => ask(`${x.name}님을 친구에서 지울까요?`, () => NET.send({ t: 'f_del', uid: x.uid })), 'gray'))) : el('p', { textContent: '아직 친구가 없어요. 아래에서 친구를 신청해 봐.' }),
       el('h3', { textContent: '이 서버에 있는 사람' }), el('p', { textContent: '가까이(광장 정도 거리) 있어야 거래와 결투를 할 수 있어요.' }),
       NET.others.size ? [...NET.others.values()].map(o => row(info(o.name, `Lv.${o.lvl} ${jobName(o.job, o.adv)}`),
@@ -381,9 +383,9 @@ Object.assign(WINDOWS, {
       return row(el('img', { src: petSpr(id, lv || 1)[0].toDataURL(), className: lv ? '' : 'unknown' }), info(lv ? `${petName(id, lv)} Lv.${lv}` : '???', Object.entries(p.bonus).map(([k, v]) => `${STAT_NAMES[k]} +${petStat(v, lv || 1)}`).join(' · ') + (lv && petStage(lv) < 2 ? ` · Lv.${petStage(lv) ? 10 : 5} 에 진화` : ''), lv ? '#ffd84a' : '#8a82a0'),
         lv ? btn(me.pet === id ? '함께 하는 중' : '데려가기', () => { me.pet = me.pet === id ? null : id; changed(); }, me.pet === id ? 'green' : '') : null); }),
     el('h3', { textContent: '탈것 (V 키로 타고 내리기)' }),
-    Object.entries(MOUNTS).map(([id, m]) => { const own = me.mounts.includes(id);
+    Object.entries(MOUNTS).filter(([, m]) => !m.vehicle).map(([id, m]) => { const own = me.mounts.includes(id);
       return row(info(m.name, `이동 속도 ${m.speed} · Lv.${m.lv} 부터${own ? '' : ` · ${fmt(m.price)} G`}`),
-        btn(own ? (me.mount === id ? '선택됨' : '선택') : '사기', () => { if (!own) { if (me.lvl < m.lv || !pay(m.price)) return; me.mounts.push(id); SFX.play('success'); } me.mount = id; changed(); }, own && me.mount === id ? 'green' : '', !own && (me.lvl < m.lv || me.gold < m.price))); })],
+        btn(own ? (me.mount === id ? '선택됨' : '선택') : '사기', () => { if (!own) { if (me.lvl < m.lv || !pay(m.price)) return; me.mounts.push(id); SFX.play('success'); } me.mount = id; changed(); }, own && me.mount === id ? 'green' : '', !own && (me.lvl < m.lv || me.gold < m.price))); }), vehicleSection()],
   craft: () => ['{hammer} 제작',
     el('p', { textContent: '약초와 광석은 필드에서 E 로 모으고, 물고기는 물가를 보고 E 로 낚아요.' }),
     RECIPES.map(r => row(itemIcon({ id: r.out }), info(`${STACK[r.out].name} x${r.n}`, needText(r.need)), btn('만들기', () => craft(r.need, () => addItem(r.out, r.n)), '', !hasAll(r.need)))),

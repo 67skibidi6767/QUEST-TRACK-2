@@ -68,7 +68,7 @@ async function refreshServers() {
   const list = await fetchChannels();
   if (playing) return;
   const box = $('servers'); box.replaceChildren();
-  for (const c of list || []) box.append(btn(`${c.name}  (${c.count}/${c.max}명)`, () => start(c), '', c.count >= c.max));
+  for (const c of (list || []).filter(c => c.id <= 3)) box.append(btn(`${c.name}  (${c.count}/${c.max}명)`, () => start(c), '', c.count >= c.max));
   box.append(btn('혼자 하기', () => start(null), 'gray'));
   $('srvNote').textContent = list ? '같은 서버를 골라야 친구가 보여요. 게임 안에서는 항구의 선장에게 말하면 서버를 옮길 수 있어요.'
     : PAGES ? '혼자 하기로 모험을 시작해 보세요!'
@@ -87,6 +87,7 @@ async function start(ch) {
   returnPending();
   const st = stats();
   me.hp = clamp(me.hp, 1, st.maxhp); me.mp = clamp(me.mp, 0, st.maxmp);
+  me.world = 1; me.seat = 0;
   Object.assign(me, { x: SPAWN.x, y: SPAWN.y, dir: 0, mv: 0, anim: 0, aimX: 0, aimY: 1, atkCd: 0, hurtT: 0, combatT: 0, buffT: 0, buffPow: 1,
     potCd: 0, dummyFlash: 0, foodT: 0, foodPow: 1, emote: '', emoteT: 0, riding: false, fishing: null, cds: {}, dead: false, deadT: 0, bubble: '', bubbleT: 0, region: 'grass', talkNpc: null });
   projs = []; fx = []; drops = []; floats = []; parts = []; pets = []; timers = [];
@@ -228,14 +229,15 @@ const WINDOWS = {
       info(me.dex[m.id] ? `${m.boss ? '{crown} ' : ''}${m.name}  Lv.${m.lv}` : '???', me.dex[m.id] ? `HP ${fmt(m.hp)} · 공격 ${fmt(m.atk)} · 처치 ${fmt(me.dex[m.id])}` : '아직 잡은 적 없음')))])],
 
   map: () => {
-    const c = canvas(World.W * 2, World.H * 2); c.className = 'bigmap'; drawMap(c.getContext('2d'), c.width, c.height, true);
+    const [bx, bw] = worldBox(worldNo(me.x));
+    const c = canvas(bw * 2, World.H * 2); c.className = 'bigmap'; drawMap(c.getContext('2d'), c.width, c.height, true);
     const g = c.getContext('2d'); g.font = '12px Galmuri11, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = OUT; g.fillStyle = '#fff';
-    for (const r of World.REGIONS) { const p = r.seed || { cloud: [292, 40], abyss: [292, 128], blossom: [388, 90] }[r.id]; const x = p[0] * 2, y = p[1] * 2, t = `${r.name} ${r.lv}`; g.strokeText(t, x, y); g.fillText(t, x, y); }
+    for (const r of World.REGIONS.filter(r => !!r.seed2 === (worldNo(me.x) === 2))) { const p = r.seed2 || r.seed || { cloud: [292, 40], abyss: [292, 128], blossom: [388, 90] }[r.id]; const x = (p[0] - bx) * 2, y = p[1] * 2, t = `${r.name} ${r.lv}`; g.strokeText(t, x, y); g.fillText(t, x, y); }
     return ['{map} 세계 지도', c,
       el('p', { textContent: '발견한 순간이동 비석 (싸우는 중에는 못 써요)' }),
-      el('div', 'tabs', ...WAYPOINTS.map(w => btn(w.name, () => {
+      el('div', 'tabs', ...WAYPOINTS.filter(w => worldNo(w.px) === (me.world || 1)).map(w => btn(w.name, () => {
         if (me.combatT > 0 || me.dead) { sys('싸우는 중에는 순간이동할 수 없어요.'); return; }
-        tower = null; SFX.play('portal'); me.x = w.px; me.y = w.py + 14; if (!canStand(me.x, me.y)) me.y = w.py; pets = []; drops = []; closeAll();
+        tower = null; me.seat = 0; SFX.play('portal'); me.x = w.px; me.y = w.py + 14; if (!canStand(me.x, me.y)) me.y = w.py; pets = []; drops = []; closeAll();
       }, 'blue', !me.wp.includes(w.id))))];
   },
 
@@ -343,17 +345,23 @@ const WINDOWS = {
 
   harbor: () => {
     const list = NET.channels;
+    const here = me.world === 2, other = here ? 1 : 2;
+    const same = c => c.id > 3 === here;
+    // 다른 세계로: 지금 서버와 짝이 되는 서버로 (1 ↔ 1-2)
+    const pair = list && list.find(c => c.id === (NET.on ? (here ? NET.ch - 3 : NET.ch + 3) : here ? 1 : 4));
     return ['{ship} 항구 — 서버 이동',
       el('p', { textContent: NET.on ? `지금은 ${NET.chName}. 어디로 갈까?` : '지금은 혼자 하기 중이에요.' }),
-      !list ? el('p', { textContent: '서버를 찾는 중이거나 서버가 꺼져 있어요.' }) : list.map(c => row(info(c.name, `${c.count}/${c.max}명`), btn(NET.on && c.id === NET.ch ? '여기' : '출항', () => travel(c), 'blue', (NET.on && c.id === NET.ch) || c.count >= c.max))),
-      NET.on ? btn('혼자만의 바다로', () => travel(null), 'gray') : null];
+      !here && me.lvl < MAX_LEVEL && !me.w2 ? el('p', { textContent: '{star} Lv.100 이 되면 다른 세계 "별의 대륙"으로 데려다줄게.' })
+        : btn(here ? '{star} 원래 세계로 돌아가기' : '{star} 별의 대륙으로 (다른 세계 · Lv.101~200)', () => travel(NET.on ? pair : null, other), 'green', NET.on && (!pair || pair.count >= pair.max)),
+      !list ? el('p', { textContent: '서버를 찾는 중이거나 서버가 꺼져 있어요.' }) : list.filter(same).map(c => row(info(c.name, `${c.count}/${c.max}명`), btn(NET.on && c.id === NET.ch ? '여기' : '출항', () => travel(c), 'blue', (NET.on && c.id === NET.ch) || c.count >= c.max))),
+      NET.on ? btn('혼자만의 바다로', () => travel(null, me.world), 'gray') : null];
   },
 };
 
 // ---------- 일일 퀘스트 ----------
 function ensureDaily() {
   if (me.daily && me.daily.date === today()) return;
-  const near = Object.values(MONS).filter(m => !m.boss && m.lv <= me.lvl + 4);
+  const near = Object.values(MONS).filter(m => !m.boss && m.lv <= Math.min(me.lvl + 4, levelCap())).sort((a, b) => a.lv - b.lv);
   const mon = near[near.length - 1] || MONS.slime, L = Math.max(5, me.lvl);
   const q = (kind, title, n, mul) => ({ kind, title, n, have: 0, done: false, gold: Math.round(L * 60 * mul), stone: Math.ceil(2 * mul), xp: Math.round(needXp(L) * .5 * mul) });
   me.daily = { date: today(), list: [{ ...q('mon', `${mon.name} 20마리 잡기`, 20, 1), mon: mon.id }, q('elite', '정예 몬스터 3마리 잡기', 3, 1.5), q('boss', '보스 1마리 잡기', 1, 2)] };
@@ -431,7 +439,7 @@ function updateHud() {
   $('hName').textContent = me.name; $('hLv').textContent = 'Lv.' + me.lvl; $('hJob').textContent = jobName(me.job, me.adv);
   const bar = (id, v, max, text) => { $(id + 'Fill').style.width = clamp(v / max * 100, 0, 100) + '%'; $(id + 'Txt').textContent = text || `${fmt(Math.ceil(v))} / ${fmt(max)}`; };
   bar('hp', me.hp, st.maxhp); bar('mp', me.mp, st.maxmp);
-  bar('xp', me.lvl >= MAX_LEVEL ? 1 : me.xp, me.lvl >= MAX_LEVEL ? 1 : needXp(me.lvl), me.lvl >= MAX_LEVEL ? '최대 레벨!' : `${(me.xp / needXp(me.lvl) * 100).toFixed(1)}%`);
+  bar('xp', me.lvl >= levelCap() ? 1 : me.xp, me.lvl >= levelCap() ? 1 : needXp(me.lvl), me.lvl >= levelCap() ? '최대 레벨!' : `${(me.xp / needXp(me.lvl) * 100).toFixed(1)}%`);
   setRich($('goldTxt'), `{coin} ${fmt(me.gold)} G`);
   setRich($('atkTxt'), [me.pt && `스탯+${me.pt}(C)`, me.sp && me.job !== 'novice' && `스킬+${me.sp}(K)`, me.buffT > 0 && `{muscle}${Math.ceil(me.buffT)}초`].filter(Boolean).join(' '));
 
