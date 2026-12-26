@@ -24,7 +24,14 @@ function eventOn(date) {
     return !!day && Math.abs(new Date(y, date.getMonth(), date.getDate()) - new Date(y, day[0] - 1, day[1])) <= 86400000 * 1.2;
   }) || null;
 }
-const todayEvent = () => eventOn(new Date());
+// 서버의 관리자가 정한 것이 있으면 그것을 따르고, 없으면 날짜대로
+function todayEvent() {
+  const set = NET.on && NET.event;
+  if (!set || set.mode === 'auto') return eventOn(new Date());
+  if (set.mode === 'off') return null;
+  const preset = EVENTS.find(e => e.id === set.id);
+  return { ...set, gift: preset ? preset.gift : null };
+}
 const eventBonus = e => `경험치 ${e.xp}배 · 골드 ${e.gold}배`;
 
 let eventT = 0, eventWarned = '';
@@ -38,7 +45,7 @@ function updateEvent(dt) {
   // 선물은 캐릭터마다 이벤트 한 번에 한 번
   const key = e.id + '-' + new Date().getFullYear();
   me.events = me.events || {};
-  if (me.events[key]) return;
+  if (!e.gift || me.events[key]) return;
   if (me.inv.length + e.gift.items.length > INV_MAX) { if (eventWarned !== key) { eventWarned = key; sys('{gift} 가방을 비우면 이벤트 선물을 받을 수 있어요!'); } return; }
   me.events[key] = true;
   me.gold += e.gift.gold;

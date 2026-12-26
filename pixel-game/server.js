@@ -176,13 +176,38 @@ function social(p, msg) {
 // ---------- 귓속말 · 우편 · 경매장 · 던전 (market.js) ----------
 const market = require('./market.js')({ World, channels, people, send: (p, o) => send(p, o), allPlayers, str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), cleanItem, dir: path.dirname(GUILD_FILE) });
 
+// ---------- 캐릭터 이름은 한 사람만 (파일에 저장) ----------
+const NAME_FILE = path.join(path.dirname(GUILD_FILE), 'names.json');
+let names = Object.create(null);
+try { Object.assign(names, JSON.parse(fs.readFileSync(NAME_FILE, 'utf8'))); } catch {}
+const saveNames = () => fs.writeFile(NAME_FILE, JSON.stringify(names), err => { if (err) console.log('이름 저장 실패:', err.message); });
+// 띄어쓰기와 대소문자만 다른 이름도 같은 이름으로 봄
+const nameKey = n => n.normalize('NFC').replace(/\s+/g, '').toLowerCase();
+const uidOf = token => crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
+
+// ---------- 관리자 (admin.js) ----------
+const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) => send(p, o), str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), leave: p => leave(p), dir: path.dirname(GUILD_FILE) });
+
 // ---------- 웹페이지 보내기 (정해진 파일만) ----------
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const countJoined = ch => { let n = 0; for (const p of ch.players.values()) if (p.joined) n++; return n; };
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
+  if (url === '/channels' || url === '/release') res.setHeader('Access-Control-Allow-Origin', '*');
+  if (url === '/release' && req.method === 'POST') {   // 캐릭터를 지우면 그 이름을 풀어 줌
+    let body = '';
+    req.on('data', d => { body += d; if (body.length > 500) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const m = JSON.parse(body), key = nameKey(str(m.name, 10));
+        if (names[key] && names[key] === uidOf(str(m.token, 64))) { delete names[key]; saveNames(); }
+      } catch {}
+      res.writeHead(204); res.end();
+    });
+    return;
+  }
   if (url === '/channels') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(channels.map(c => ({ id: c.id, name: c.name, count: countJoined(c), max: MAX_PLAYERS }))));
@@ -211,6 +236,7 @@ server.on('upgrade', (req, socket) => {
 
   const p = { id: nextId++, socket, ch, joined: false, buf: Buffer.alloc(0), last: Date.now(), name: '모험가', uid: '', party: null, invites: new Set(), trInv: new Set(), duelInv: new Set(), frInv: new Set(), trade: null, duel: null, mount: '',
               job: 'novice', adv: 0, x: World.SPAWN.x, y: World.SPAWN.y, dir: 0, mv: 0, lvl: 1, hp: 1, maxhp: 1, dead: false, title: '', healAt: 0 };
+  p.ip = (process.env.RENDER && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || socket.remoteAddress;
   ch.players.set(p.id, p);
   socket.on('data', d => { p.buf = Buffer.concat([p.buf, d]); p.last = Date.now(); readFrames(p); });
   socket.on('close', () => leave(p));
@@ -295,6 +321,12 @@ function onMessage(p, msg) {
     // 비밀 토큰은 그대로 저장하지 않고 해시만 저장
     p.uid = crypto.createHash('sha256').update(str(msg.token, 64) || String(Math.random())).digest('hex').slice(0, 16);
     p.lvl = num(msg.lvl, 1, 100) | 0;
+    if (admin.blocked(p)) { send(p, { t: 'banned' }); p.socket.end(); return; }
+    const key = nameKey(p.name);
+    if (names[key] && names[key] !== p.uid) { send(p, { t: 'taken' }); p.socket.end(); return; }
+    if (!names[key]) { names[key] = p.uid; saveNames(); }
+    // 같은 캐릭터로 두 곳에서 접속하면 먼저 있던 쪽을 끊음
+    for (const q of allPlayers()) if (q.uid === p.uid) { send(q, { t: 'kicked', text: '다른 창에서 접속해서 끊겼어요.' }); leave(q); }
     p.joined = true;
     send(p, { t: 'welcome', id: p.id, ch: ch.id, name: ch.name, count: countJoined(ch) });
     broadcast(ch, { t: 'sys', text: `${p.name}님이 ${ch.name}에 들어왔어요!` }, p.id);
@@ -304,9 +336,11 @@ function onMessage(p, msg) {
     if (people[p.uid]) { Object.assign(people[p.uid], { name: p.name, lvl: p.lvl }); friendDirty = true; tellFriends(p, `{people} 친구 ${p.name}님이 접속했어요!`); }
     sendFriends(p);
     market.join(p);
+    admin.join(p);
     return;
   }
   if (!p.joined) return;
+  if (admin.message(p, msg)) return;
 
   social(p, msg);
   market.message(p, msg);
@@ -448,6 +482,7 @@ function killed(ch, m, by) {
 // ---------- 1초에 10번 세상 움직이기 ----------
 setInterval(() => {
   market.tick(0.1);
+  admin.tick();
   const now = Date.now();
   for (const ch of channels) {
     for (const p of ch.players.values()) if (now - p.last > 45000) leave(p);
@@ -472,5 +507,6 @@ server.listen(PORT, '0.0.0.0', () => {
   for (const list of Object.values(os.networkInterfaces()))
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(` 같은 와이파이 친구:  http://${a.address}:${PORT}`);
   console.log(' 끄려면 이 창에서 Ctrl + C');
+  console.log(' 관리자 정하기: 게임에 들어간 뒤 여기에  관리자 캐릭터이름');
   console.log('==========================================');
 });

@@ -43,6 +43,8 @@ function askDelete(s) {
   box.classList.remove('hidden');
 }
 function deleteChar(name) {
+  const token = localStorage.getItem('pxrpg2token:' + name);
+  if (token && location.protocol.startsWith('http')) fetch(REMOTE + '/release', { method: 'POST', body: JSON.stringify({ name, token }) }).catch(() => {});
   localStorage.removeItem(saveKey(name)); localStorage.removeItem('pxrpg2token:' + name);
   if ($('nameIn').value.trim() === name) $('nameIn').value = '';
   buildTitle();
@@ -54,18 +56,22 @@ function onName() {
 async function fetchChannels() {
   if (!location.protocol.startsWith('http')) return null;
   try {
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2000);
-    const r = await fetch('/channels', { signal: ctl.signal, cache: 'no-store' });
+    if (PAGES && !REMOTE) return null;
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), REMOTE ? 70000 : 2000);   // 쉬던 인터넷 서버는 깨어나는 데 1분쯤 걸림
+    const r = await fetch(REMOTE + '/channels', { signal: ctl.signal, cache: 'no-store' });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
 async function refreshServers() {
   if (playing) return;
+  if (REMOTE && !$('servers').children.length) { $('servers').append(btn('혼자 하기', () => start(null), 'gray')); $('srvNote').textContent = '서버를 깨우는 중이에요. 1분쯤 걸릴 수 있어요.'; }
   const list = await fetchChannels();
+  if (playing) return;
   const box = $('servers'); box.replaceChildren();
   for (const c of list || []) box.append(btn(`${c.name}  (${c.count}/${c.max}명)`, () => start(c), '', c.count >= c.max));
   box.append(btn('혼자 하기', () => start(null), 'gray'));
   $('srvNote').textContent = list ? '같은 서버를 골라야 친구가 보여요. 게임 안에서는 항구의 선장에게 말하면 서버를 옮길 수 있어요.'
+    : PAGES ? '혼자 하기로 모험을 시작해 보세요!'
     : '지금은 서버가 꺼져 있어서 혼자 하기만 돼요. 친구랑 하려면 pixel-game/서버켜기.bat 을 켜고 http://localhost:3000 으로 들어와요.';
 }
 async function start(ch) {
@@ -88,7 +94,7 @@ async function start(ch) {
   if (ch) {
     $('titleMsg').textContent = `${ch.name}에 들어가는 중...`;
     try { await connect(ch); }
-    catch (e) { me = null; NET.ws = null; $('titleMsg').textContent = e.message === 'full' ? '그 서버는 꽉 찼어요.' : '서버에 못 들어갔어요. 서버가 켜져 있는지 확인해 줘!'; return; }
+    catch (e) { me = null; NET.ws = null; $('titleMsg').textContent = e.message === 'taken' ? '이미 있는 이름이에요. 다른 이름을 써 줘!' : e.message === 'banned' ? '관리자가 접속을 막았어요.' : e.message === 'full' ? '그 서버는 꽉 찼어요.' : '서버에 못 들어갔어요. 서버가 켜져 있는지 확인해 줘!'; return; }
   } else { state = World.createState(); sys('혼자 하기 모드예요.'); }
   $('titleMsg').textContent = '';
   playing = true;
@@ -114,6 +120,7 @@ function openWin(name, tab = 0) {
   if (name === 'rank' && NET.on) NET.send({ t: 'rank_get' });
   if (name === 'mail' && NET.on) NET.send({ t: 'm_list' });
   if (name === 'auction' && NET.on) NET.send({ t: 'a_list' });
+  if (name === 'admin' && NET.on) adm('list');
   curWin = name; curTab = tab; smithSel = null;
   $('win').classList.remove('hidden'); renderWin(); $('winBody').scrollTop = 0;
   if (name === 'inv') tutEvent('open_inv');

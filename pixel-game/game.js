@@ -387,9 +387,14 @@ function quickPotion(kind) {
 // =====================================================================
 // 서버 연결
 // =====================================================================
+// 인터넷에 올린 게임 서버 주소 (예: https://이름.onrender.com). 비어 있으면 배포 링크는 혼자 하기만 됨
+const SERVER_URL = '';
+const PAGES = location.hostname.endsWith('.github.io');   // 배포 링크로 들어온 경우
+const REMOTE = PAGES ? SERVER_URL : '';
+
 function connect(ch) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?ch=' + ch.id);
+    const ws = new WebSocket((REMOTE ? REMOTE.replace(/^http/, 'ws') : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/ws?ch=' + ch.id);
     let ok = false;
     NET.ws = ws;
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: me.name, token: token(), lvl: me.lvl }));
@@ -401,6 +406,8 @@ function connect(ch) {
         sys(`${msg.name}에 들어왔어요! 지금 ${msg.count}명이 놀고 있어요.`);
         updateSrvBtn(); resolve();
       } else if (msg.t === 'full') reject(new Error('full'));
+      else if (msg.t === 'banned') reject(new Error('banned'));
+      else if (msg.t === 'taken') reject(new Error('taken'));
       else if (ok && NET.ws === ws) onNet(msg);
     };
     ws.onclose = () => {
@@ -411,7 +418,7 @@ function connect(ch) {
   });
 }
 function goOffline() {
-  endTrade(); duel = null; if (me) { leaveRaid(); returnPending(); saveGame(); } raid = null; NET.mail = []; NET.auction = [];
+  endTrade(); duel = null; if (me) { leaveRaid(); returnPending(); saveGame(); } raid = null; NET.mail = []; NET.auction = []; NET.role = ''; NET.event = null; NET.adm = null; showRole();
   const ws = NET.ws; NET.ws = null; NET.on = false; NET.party = null; NET.guild = null; NET.friends = []; NET.others.clear();
   if (ws) try { ws.close(); } catch {}
   state = World.createState();
@@ -426,13 +433,13 @@ async function travel(ch) {
   const trip = voyage;
   if (ch) {
     sys(`{ship} ${ch.name}(으)로 항해 중...`);
-    try { await connect(ch); } catch (e) { sys(e.message === 'full' ? '그 서버는 꽉 찼어요.' : '항해에 실패했어요. 혼자 모드로 계속해요.'); }
+    try { await connect(ch); } catch (e) { sys(e.message === 'taken' ? '그 이름은 다른 사람이 쓰고 있어요.' : e.message === 'banned' ? '그 서버에는 들어갈 수 없어요.' : e.message === 'full' ? '그 서버는 꽉 찼어요.' : '항해에 실패했어요. 혼자 모드로 계속해요.'); }
   } else sys('{ship} 혼자만의 바다로 왔어요.');
   trip.ready = true;
 }
 
 function onNet(msg) {
-  featureNet(msg); onlineNet(msg);
+  featureNet(msg); onlineNet(msg); manageNet(msg);
   if (msg.t === 's') {
     const seen = new Set();
     for (const a of msg.p) {
