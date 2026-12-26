@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>픽셀 모험 온라인</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1424; color: #fff;
+    font-family: "Galmuri11", "Galmuri9", "Malgun Gothic", sans-serif; user-select: none; }
+  canvas#game { position: fixed; inset: 0; display: block; image-rendering: pixelated; }
+  .hidden { display: none !important; }
+  img.ic { width: 1.15em; height: 1.15em; object-fit: contain; vertical-align: -.2em; image-rendering: pixelated; }
+  .row img.ic { width: 1.15em; height: 1.15em; }
+  .qbar { position: relative; height: 11px; background: #120d1c; border: 2px solid #1b1424; margin-top: 3px; }
+  .qbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#7fe088, #3a9a4a); }
+  .qbar b { position: absolute; inset: 0; font-size: 9px; font-weight: normal; line-height: 8px; text-align: center; text-shadow: 1px 1px 0 #000; }
+  .qi { cursor: pointer; padding: 3px 5px; border: 2px solid transparent; font-size: 11px; line-height: 1.45; }
+  .qi:hover { border-color: #6c5c92; }
+  .qi.on { border-color: #ffd84a; }
+  img, canvas { image-rendering: pixelated; }
+  .win { background: #241c34; border: 3px solid #e8d9b0; box-shadow: 0 0 0 3px #1b1424, 6px 6px 0 3px rgba(0,0,0,.45); }
+  .btn { font: inherit; font-size: 13px; color: #1b1424; background: #f0b43c; border: 3px solid #1b1424; padding: 6px 11px; cursor: pointer; white-space: nowrap;
+    box-shadow: inset -3px -3px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.35); }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: translateY(2px); }
+  .btn:disabled { background: #776e88; color: #2a2238; cursor: not-allowed; }
+  .btn.blue { background: #5aa8ff; } .btn.green { background: #5fd068; } .btn.gray { background: #b8b0c8; }
+  input, select { font: inherit; font-size: 14px; padding: 6px 8px; background: #120d1c; color: #fff; border: 2px solid #6c5c92; outline: none; min-width: 0; }
+  input:focus { border-color: #ffd84a; }
+
+  #title { position: fixed; inset: 0; display: flex; justify-content: center; background: radial-gradient(ellipse at center, rgba(27,20,36,.3), rgba(27,20,36,.85)); overflow-y: auto; padding: 20px; }
+  #title .panel { width: min(620px, 100%); padding: 22px 24px; margin: auto; }
+  #title h1 { margin: 0 0 6px; text-align: center; font-size: 40px; color: #ffd84a; text-shadow: 3px 3px 0 #b0452a, 6px 6px 0 #1b1424; }
+  #title .sub { text-align: center; color: #c9bfe0; margin-bottom: 16px; font-size: 13px; line-height: 1.7; }
+  #title label { display: block; margin: 12px 0 6px; color: #e8d9b0; font-size: 14px; }
+  #nameIn { width: 100%; font-size: 18px; border: 3px solid #e8d9b0; }
+  #saved { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  #saved button { font: inherit; font-size: 12px; background: #3a2f52; color: #fff; border: 2px solid #6c5c92; padding: 4px 8px; cursor: pointer; }
+  #saved .save { display: inline-flex; }
+  #saved button.del { background: #7a2f3c; border-left: 0; color: #ffd0d4; }
+  #delAsk { margin-top: 8px; padding: 10px; border: 2px solid #ff7a8a; font-size: 13px; line-height: 1.6; }
+  #delAsk .row { border: 0; }
+  #saveInfo { margin-top: 6px; color: #7fe088; font-size: 13px; min-height: 18px; }
+  #servers { display: flex; gap: 8px; flex-wrap: wrap; }
+  #servers .btn { flex: 1 1 140px; }
+  #srvNote { color: #c9bfe0; font-size: 12px; line-height: 1.6; margin: 10px 0 0; }
+  #titleMsg { color: #ff7a8a; font-size: 13px; min-height: 18px; margin-top: 8px; text-align: center; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  #left { position: absolute; top: 10px; left: 10px; width: 240px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  #stat { padding: 9px 11px; }
+  #stat .nm { font-size: 14px; margin-bottom: 4px; } #stat .nm span { color: #ffd84a; }
+  .bar { position: relative; height: 16px; background: #120d1c; border: 2px solid #1b1424; margin: 4px 0; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+  .bar b { position: absolute; inset: 0; font-size: 11px; font-weight: normal; text-align: center; line-height: 13px; text-shadow: 1px 1px 0 #000; }
+  .bar.hp i { background: linear-gradient(#ff6a6a, #d0303a); } .bar.mp i { background: linear-gradient(#6ab0ff, #2f6ad8); } .bar.xp i { background: linear-gradient(#ffe46a, #d8a020); }
+  #gold { font-size: 13px; color: #ffd84a; margin-top: 4px; }
+  #atkTxt { color: #7fe088; font-size: 11px; min-height: 14px; }
+  .pm { padding: 4px 8px; font-size: 12px; width: 170px; } .pm .bar { height: 8px; }
+  #topRight { position: absolute; top: 10px; right: 10px; width: 182px; display: flex; flex-direction: column; gap: 8px; }
+  #mini { width: 182px; height: 138px; display: block; border: 3px solid #e8d9b0; box-shadow: 0 0 0 3px #1b1424; cursor: pointer; }
+  #srvBtn { width: 100%; font-size: 12px; }
+  #menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; }
+  #menu .btn { font-size: 10px; padding: 3px 0; border-width: 2px; }
+  #questBox { padding: 4px; max-height: calc(100vh - 432px); overflow-y: auto; }
+  #questBox:empty { display: none; }
+  #questBox b { color: #ffd84a; display: block; font-weight: normal; }
+
+  #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 5px; }
+  .hs { position: relative; width: 52px; height: 52px; background: rgba(36,28,52,.92); border: 3px solid #6c5c92; cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; line-height: 1.2; }
+  .hs kbd { position: absolute; left: 2px; top: 0; font: inherit; color: #ffd84a; }
+  .hs span { padding-top: 8px; word-break: keep-all; }
+  .hs i { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); }
+
+  #chat { position: absolute; left: 10px; bottom: 10px; width: 330px; max-width: calc(50% - 250px); min-width: 220px; }
+  #chatLog { max-height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.5; padding: 4px 8px; background: rgba(18,13,28,.6); margin-bottom: 4px; }
+  #chatLog div { word-break: break-all; }
+  #chatLog .sys { color: #ffd84a; } #chatLog b { color: #8fd8ff; font-weight: normal; } #chatLog .me b { color: #7fe088; }
+  #chatLog .p, #chatLog .p b { color: #8affc0; } #chatLog .g, #chatLog .g b { color: #d8a8ff; }
+  #chatIn { width: 100%; background: rgba(18,13,28,.85); }
+  @media (max-width: 1100px) { #hotbar { bottom: 200px; } #chat { max-width: 330px; } }
+
+  #win { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 540px; max-width: calc(100% - 20px); max-height: 80vh; display: flex; flex-direction: column; padding: 12px 14px; z-index: 5; }
+  #winHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  #winTitle { font-size: 18px; color: #ffd84a; }
+  #winX { background: none; border: 0; color: #e8d9b0; font: inherit; font-size: 18px; cursor: pointer; }
+  #winBody { overflow-y: auto; min-height: 0; padding-right: 4px; }
+  #winBody p { font-size: 13px; line-height: 1.6; margin: 6px 0; }
+  #winBody h3 { font-size: 14px; color: #e8d9b0; margin: 14px 0 4px; border-bottom: 2px solid #4a3d66; padding-bottom: 3px; font-weight: normal; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 2px solid #33294a; font-size: 13px; }
+  .row img { width: 32px; height: 32px; flex: none; } .row img.unknown { visibility: hidden; }
+  .row .info { flex: 1; min-width: 0; } .row .info small { display: block; color: #c9bfe0; font-size: 11px; line-height: 1.5; }
+  .row input { flex: 1; }
+  .price { color: #ffd84a; min-width: 60px; text-align: right; }
+  .equip { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+  .eq { background: #1a1428; border: 2px solid #4a3d66; padding: 4px; font-size: 11px; display: flex; gap: 5px; align-items: center; min-height: 36px; cursor: pointer; }
+  .eq img { width: 26px; height: 26px; }
+  .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .slot { aspect-ratio: 1; background: #1a1428; border: 2px solid #4a3d66; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .slot:hover { filter: brightness(1.5); }
+  .slot img { width: 80%; }
+  .slot span { position: absolute; right: 2px; bottom: 0; font-size: 11px; text-shadow: 1px 1px 0 #000; }
+  #tip { min-height: 40px; font-size: 12px; color: #c9bfe0; margin-top: 8px; line-height: 1.5; }
+  .bigmap { width: 100%; border: 3px solid #1b1424; }
+
+  #ask { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); width: 480px; max-width: calc(100% - 20px); padding: 14px 16px; z-index: 6; }
+  #askText { font-size: 14px; line-height: 1.7; white-space: pre-line; }
+  #askBtns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+  #banner { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 2px 2px 0 #1b1424, -2px -2px 0 #1b1424, 2px -2px 0 #1b1424, -2px 2px 0 #1b1424; }
+  #banner b { display: block; font-size: 30px; color: #ffd84a; font-weight: normal; } #banner small { font-size: 14px; }
+  #deadMsg { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 18px 28px; text-align: center; font-size: 22px; color: #ff7a8a; pointer-events: none; }
+  #deadMsg small { display: block; font-size: 13px; color: #c9bfe0; margin-top: 8px; }
+  /* 스크롤바: 픽셀 느낌의 금색 손잡이 */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track { background: #15101f; border: 2px solid #3a2f52; }
+  ::-webkit-scrollbar-thumb { background: #f0b43c; border: 2px solid #1b1424; box-shadow: inset -2px -2px 0 #b07a1c, inset 2px 2px 0 #ffe08a; min-height: 28px; }
+  ::-webkit-scrollbar-thumb:hover { background: #ffc850; }
+  ::-webkit-scrollbar-thumb:active { background: #e0a028; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #f0b43c #15101f; } }
+  #eventBox { padding: 6px 10px; font-size: 11px; line-height: 1.6; color: #ffd84a; }
+  #eventNote { color: #ffd84a; font-size: 13px; margin-top: 4px; }
+  textarea { width: 100%; font: inherit; font-size: 11px; padding: 6px 8px; background: #120d1c; color: #fff; border: 2px solid #6c5c92; resize: vertical; word-break: break-all; }
+  #importOpen { margin-top: 8px; font: inherit; font-size: 11px; background: none; color: #c9bfe0; border: 2px solid #6c5c92; padding: 3px 8px; cursor: pointer; }
+  #importBox { margin-top: 6px; }
+  .slot.picked { border-color: #ffd84a !important; box-shadow: 0 0 0 2px #ffd84a; }
+  canvas.house { width: 100%; max-width: 384px; display: block; margin: 0 auto; border: 3px solid #1b1424; cursor: pointer; }
+  canvas.preview { display: block; margin: 0 auto 6px; background: #1a1428; border: 2px solid #4a3d66; }
+  .swatch { width: 24px; height: 24px; border: 2px solid #1b1424; flex: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title">
+  <div class="panel win">
+    <h1>픽셀 모험 온라인</h1>
+    <div class="sub">넓은 대륙과 하늘섬 · 10개의 직업 · 최대 100레벨<br>친구들과 파티를 맺고 길드를 만들자!</div>
+    <label>내 이름 (10글자까지)</label>
+    <input id="nameIn" maxlength="10" placeholder="이름을 적어 줘" autocomplete="off">
+    <div id="saved"></div>
+    <div id="delAsk" class="hidden"></div>
+    <button id="importOpen" type="button">백업 코드로 불러오기</button>
+    <div id="importBox" class="hidden"><textarea id="codeIn" rows="3" placeholder="PX1. 로 시작하는 백업 코드를 붙여 넣어 줘"></textarea><button id="importBtn" class="btn green" type="button">불러오기</button></div>
+    <div id="saveInfo"></div>
+    <div id="eventNote"></div>
+    <label>서버 고르기</label>
+    <div id="servers"></div>
+    <p id="srvNote"></p>
+    <div id="titleMsg"></div>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="left">
+    <div id="stat" class="win">
+      <div class="nm"><span id="hLv">Lv.1</span> <b id="hName"></b> · <small id="hJob"></small></div>
+      <div class="bar hp"><i id="hpFill"></i><b id="hpTxt"></b></div>
+      <div class="bar mp"><i id="mpFill"></i><b id="mpTxt"></b></div>
+      <div class="bar xp"><i id="xpFill"></i><b id="xpTxt"></b></div>
+      <div id="gold"><div id="goldTxt"></div><div id="atkTxt"></div></div>
+    </div>
+    <div id="eventBox" class="win hidden"></div>
+    <div id="party"></div>
+  </div>
+
+  <div id="topRight">
+    <canvas id="mini" width="176" height="132" data-win="map" title="지도 (M)"></canvas>
+    <button id="srvBtn" class="btn blue"></button>
+    <button id="soundBtn" class="btn gray" style="font-size:11px;padding:3px"></button>
+    <div id="menu">
+      <button class="btn gray" data-win="inv">가방 I</button><button class="btn gray" data-win="char">캐릭터 C</button>
+      <button class="btn gray" data-win="skill">스킬 K</button><button class="btn gray" data-win="quest">퀘스트 L</button>
+      <button class="btn gray" data-win="party">파티 P</button><button class="btn gray" data-win="guild">길드 G</button>
+      <button class="btn gray" data-win="map">지도 M</button><button class="btn gray" data-win="dex">도감 B</button>
+      <button class="btn gray" data-win="social">교류 U</button><button class="btn gray" data-win="pet">펫 H</button>
+      <button class="btn gray" data-win="craft">제작 N</button><button class="btn gray" data-win="tower">탑 T</button>
+      <button class="btn gray" data-win="rank">랭킹 O</button><button class="btn gray" data-win="emote">감정 Z</button>
+      <button class="btn gray" data-win="mail">우편 X</button><button class="btn gray" data-win="auction">경매 Y</button>
+      <button class="btn gray" data-win="look">꾸미기 F</button><button class="btn gray" data-win="raid">던전</button>
+      <button class="btn gray" data-win="help">도움말 J</button><button class="btn gray" data-win="backup">백업</button>
+    </div>
+    <div id="questBox" class="win"></div>
+  </div>
+
+  <div id="hotbar"></div>
+  <div id="chat">
+    <div id="chatLog"></div>
+    <input id="chatIn" maxlength="80" placeholder="Enter: 채팅 (/p 파티, /g 길드)" autocomplete="off">
+  </div>
+
+  <div id="win" class="win hidden">
+    <div id="winHead"><span id="winTitle"></span><button id="winX"></button></div>
+    <div id="winBody"></div>
+  </div>
+  <div id="ask" class="win hidden"><div id="askText"></div><div id="askBtns"></div></div>
+  <div id="banner" class="hidden"></div>
+  <div id="deadMsg" class="win hidden"></div>
+</div>
+
+<script src="world.js"></script>
+<script src="icons.js"></script>
+<script src="data.js"></script>
+<script src="sound.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+<script src="attack.js"></script>
+<script src="quest.js"></script>
+<script src="plaza.js"></script>
+<script src="ui.js"></script>
+<script src="features.js"></script>
+<script src="voyage.js"></script>
+<script src="events.js"></script>
+<script src="online.js"></script>
+<script src="extras.js"></script>
+<script src="music.js"></script>
+</body>
+</html>
