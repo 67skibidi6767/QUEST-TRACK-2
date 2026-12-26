@@ -3,12 +3,12 @@
 (function (root) {
   'use strict';
 
-  const TILE = 16, W = 342, H = 180;
+  const TILE = 16, W = 438, H = 180;
   const T = { GRASS: 0, GRASS2: 1, PATH: 2, WATER: 3, TREE: 4, WALL: 5, ROOF: 6, FLOWER: 7,
               SAND: 8, FENCE: 9, ROCK: 10, DOOR: 11, DARK: 12, STONE: 13,
               SNOW: 14, ICE: 15, PINE: 16, ASH: 17, LAVA: 18, BASALT: 19, DUNE: 20, CACTUS: 21,
-              SHALLOW: 22, CORAL: 23, CLOUD: 24, SKY: 25, PILLAR: 26, PLANK: 27, ABYSS: 28, CRYSTAL: 29, FOREST: 30, VOID: 31, BLOCK: 32 };
-  const SOLID = new Set([T.WATER, T.TREE, T.WALL, T.ROOF, T.FENCE, T.ROCK, T.DOOR, T.PINE, T.LAVA, T.CACTUS, T.CORAL, T.SKY, T.PILLAR, T.CRYSTAL, T.VOID, T.BLOCK]);
+              SHALLOW: 22, CORAL: 23, CLOUD: 24, SKY: 25, PILLAR: 26, PLANK: 27, ABYSS: 28, CRYSTAL: 29, FOREST: 30, VOID: 31, BLOCK: 32, PETAL: 33, SAKURA: 34 };
+  const SOLID = new Set([T.WATER, T.TREE, T.WALL, T.ROOF, T.FENCE, T.ROCK, T.DOOR, T.PINE, T.LAVA, T.CACTUS, T.CORAL, T.SKY, T.PILLAR, T.CRYSTAL, T.VOID, T.BLOCK, T.SAKURA]);
 
   // 지역. seed: [x, y, 크기] 대륙에서의 중심, from: 들어오는 입구
   const REGIONS = [
@@ -21,6 +21,7 @@
     { id: 'desert', name: '사막지대', lv: '23~36', ground: T.DUNE, alt: T.DUNE, block: T.CACTUS, road: T.SAND, seed: [60, 136, 1.05] },
     { id: 'harbor', name: '항구', lv: '안전', ground: T.SAND, alt: T.SAND, block: T.ROCK, road: T.PATH, seed: [124, 140, .5] },
     { id: 'abyss', name: '심연', lv: '93~100', ground: T.ABYSS, alt: T.ABYSS, block: T.CRYSTAL, road: T.DARK, from: [292, 162] },
+    { id: 'blossom', name: '벚꽃섬', lv: '26~40', ground: T.PETAL, alt: T.PETAL, block: T.SAKURA, road: T.PATH, from: [356, 90] },
   ];
 
   const TOWN = { x0: 106, y0: 78, x1: 134, y1: 102 };
@@ -86,8 +87,12 @@
     ['abyss', 'voidbeast', '공허 마수', 97, 'beast', '#2a1a3a', '#b04aff', 64],
     ['abyss', 'reaper', '사신', 99, 'skeleton', '#8a3ac8', '#ff3a3a', 50],
     ['abyss', 'overlord', '심연의 지배자', 100, 'dragon', '#3a1a4a', '#ff2a6a', 44],
+    ['blossom', 'petal', '꽃잎 정령', 26, 'ghost', '#ffb8d8', '#ff5a9a', 40],
+    ['blossom', 'panda', '대나무 판다', 31, 'golem', '#f4f4f4', '#2a2a34', 30],
+    ['blossom', 'kitsune', '여우 요괴', 36, 'beast', '#ffffff', '#ff6a3a', 56],
+    ['blossom', 'gumiho', '구미호', 40, 'beast', '#ff9a3a', '#fff0e0', 44],
   ];
-  const BOSSES = new Set(['king', 'eldwood', 'pharaoh', 'kraken', 'icedragon', 'firedragon', 'thunderbird', 'overlord']);
+  const BOSSES = new Set(['gumiho', 'king', 'eldwood', 'pharaoh', 'kraken', 'icedragon', 'firedragon', 'thunderbird', 'overlord']);
   const hpFor = L => Math.round(25 + L * 12 + L * L * 0.8);
   const atkFor = L => Math.round(4 + L * 3.5 + L * L * 0.045);
   const xpFor = L => Math.round(7 + L * 4 + L * L * 0.35);
@@ -124,7 +129,7 @@
       const wx = x + (noise(x / 22, y / 22, 1) - .5) * 20 + (noise(x / 7, y / 7, 2) - .5) * 7;
       const wy = y + (noise(x / 22, y / 22, 3) - .5) * 20 + (noise(x / 7, y / 7, 4) - .5) * 7;
       let id = SEA;
-      if (x < 240) {
+      if (x < 240) {   // 본대륙
         const coast = Math.hypot((wx - 120) / 114, (wy - 90) / 82);
         const bay = Math.hypot((x - 122 + (noise(x / 9, y / 9, 5) - .5) * 8) / 44, (y - 176) / 33);
         if (coast < 1 && bay > 1) {
@@ -135,7 +140,7 @@
         if (x >= TOWN.x0 - 5 && x <= TOWN.x1 + 5 && y >= TOWN.y0 - 5 && y <= TOWN.y1 + 5) id = byId.grass;
         if (x >= HARBOR.x0 - 4 && x <= HARBOR.x1 + 4 && y >= HARBOR.y0 - 2 && y <= HARBOR.y1 + 1) id = byId.harbor;
       } else {
-        for (const [name, cx, cy] of [['cloud', 292, 46], ['abyss', 292, 134]]) {
+        for (const [name, cx, cy] of [['cloud', 292, 46], ['abyss', 292, 134], ['blossom', 388, 90]]) {
           const d = Math.hypot((x - cx + (wx - x) * .7) / 43, (y - cy + (wy - y) * .7) / 38);
           if (d < 1) id = byId[name];
         }
@@ -225,6 +230,7 @@
     { id: 'water', name: '물의 지대', ...at(190, 80) }, { id: 'snow', name: '설원지대', ...at(120, 36) },
     { id: 'lava', name: '용암지대', ...at(178, 134) }, { id: 'cloud', name: '구름왕국', ...at(292, 70) },
     { id: 'abyss', name: '심연', ...at(292, 158) },
+    { id: 'blossom', name: '벚꽃섬', ...at(362, 93) },
   ];
   // 관문: 하늘섬과 심연은 여기로 들어감
   const PORTALS = [
@@ -232,6 +238,8 @@
     { name: '땅으로 내려가기', col: '#bfe8ff', ...at(286, 74), to: at(136, 26) },
     { name: '심연의 균열', col: '#c04aff', ...at(198, 148), to: at(292, 162) },
     { name: '지상으로 올라가기', col: '#c04aff', ...at(286, 162), to: at(196, 146) },   // 균열 바로 옆 땅 (바다에 떨어지지 않게)
+    { name: '벚꽃 나루', col: '#ff9ac8', ...at(30, 90), to: at(362, 90) },
+    { name: '숲으로 돌아가기', col: '#ff9ac8', ...at(356, 90), to: at(34, 90) },
   ];
 
   function makeMap() {
@@ -245,7 +253,7 @@
       const i = y * W + x, ri = regionMap[i];
       let t, g;
       if (ri === SEA) {
-        t = g = x < 240 ? T.WATER : y < 90 ? T.SKY : T.VOID;
+        t = g = x < 240 || x >= 342 ? T.WATER : y < 90 ? T.SKY : T.VOID;
       } else {
         const id = REGIONS[ri].id, reg = REGIONS[ri];
         const patch = noise(x / 8, y / 8, 11), grove = noise(x / 10, y / 10, 12);
@@ -260,10 +268,11 @@
         else if (id === 'water') { const d = noise(x / 8, y / 8, 14); if (d > .76) t = g = T.WATER; else if (d < .33) t = g = T.SAND; else if (some(.006)) t = T.CORAL; }
         else if (id === 'cloud') { if (noise(x / 8, y / 8, 15) > .78) t = g = T.SKY; else if (some(.006)) t = T.PILLAR; }
         else if (id === 'abyss') { if (grove > .7 && some(.18)) t = T.CRYSTAL; }
+        else if (id === 'blossom') { if (grove > .66 && some(.22)) t = T.SAKURA; else if (some(.008)) t = T.SAKURA; }
         else if (some(.004)) t = T.ROCK;
       }
       // 바닷가는 모래밭
-      if (ri !== SEA && x < 240 && t !== T.WATER) {
+      if (ri !== SEA && (x < 240 || x >= 342) && t !== T.WATER) {
         for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2], [2, -2], [-2, 2]])
           if (regionIdx(x + dx, y + dy) === SEA) { t = g = REGIONS[ri].id === 'snow' ? T.ICE : REGIONS[ri].id === 'lava' ? T.BASALT : T.SAND; break; }
       }
@@ -295,6 +304,7 @@
     road([[190, 80], [200, 106], [178, 134], [198, 148]]);
     road([[120, 102], [118, 114], [121, 126]]);
     road([[292, 74], [286, 74]], 1); road([[292, 70], [292, 46], [306, 30]]);
+    road([[30, 90], [33, 90]], 1); road([[356, 90], [362, 90]], 1); road([[362, 90], [388, 90], [410, 70]]); road([[388, 90], [404, 112]]);
     road([[292, 162], [286, 162]], 1); road([[292, 158], [292, 134], [308, 118]]);
 
     // 마을 (네모난 울타리 대신 드문드문)

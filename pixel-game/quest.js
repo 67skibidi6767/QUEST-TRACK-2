@@ -24,7 +24,7 @@ function questList() {
 const trackedQuest = list => list.find(q => q.id === me.track) || list[0];
 
 // ---------- 어디로 가야 하는지 ----------
-const worldOf = (x, y) => x < 240 * TS ? 0 : y < 90 * TS ? 1 : 2;   // 대륙, 하늘섬, 심연
+const worldOf = (x, y) => x < 240 * TS ? 0 : x >= 342 * TS ? 3 : y < 90 * TS ? 1 : 2;   // 대륙, 하늘섬, 심연, 벚꽃섬
 function npcTarget(id) { const n = NPCS.find(n => n.id === id); return { x: n.x, y: n.y, name: n.name }; }
 function monTarget(pred, name) {
   let best = null, bd = Infinity;

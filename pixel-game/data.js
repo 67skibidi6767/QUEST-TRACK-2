@@ -108,6 +108,14 @@ function gearName(g) {
   return `${prefixFor(g.lv)} ${base}${g.plus ? ' +' + g.plus : ''}`;
 }
 const gearPrice = g => Math.round((20 + g.lv * 8) * RARITY[g.rar].mul * RARITY[g.rar].mul * (1 + g.plus * .3));
+// 세트 효과: 같은 이름(낡은, 튼튼한 ...)의 장비를 여러 개 입으면 붙음
+const SET_STEPS = [[2, 'HP +6%'], [4, '공격력 +8%'], [6, '공격력 10% 더 · 방어력 +15%']];
+function setOf(equip) {
+  const n = {};
+  for (const slot in equip) if (equip[slot]) { const p = prefixFor(equip[slot].lv); n[p] = (n[p] || 0) + 1; }
+  const [name, count] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  return { name, count, hp: count >= 2 ? 1.06 : 1, atk: (count >= 4 ? 1.08 : 1) * (count >= 6 ? 1.1 : 1), def: count >= 6 ? 1.15 : 1 };
+}
 function gearStats(g) {
   const out = {};
   for (const k in g.st) out[k] = (k === 'atk' || k === 'def' || k === 'hp' || k === 'mp') ? Math.round(g.st[k] * (1 + g.plus * .1)) : g.st[k];

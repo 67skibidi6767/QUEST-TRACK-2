@@ -70,12 +70,13 @@ function stats() {
   const pb = petBonus(); for (const k in pb) st[k] += pb[k];
   const tierMul = 1 + me.adv * .12;
   const buff = (me.buffT > 0 ? me.buffPow : 1) * (me.foodT > 0 ? me.foodPow : 1);
+  const set = setOf(me.equip);
   return {
     ...st,
-    maxhp: Math.round((100 + L * 18 + st.vit * 8 + add.hp) * c.hp * tierMul),
+    maxhp: Math.round((100 + L * 18 + st.vit * 8 + add.hp) * c.hp * tierMul * set.hp),
     maxmp: Math.round((40 + L * 3 + st.int * 2 + add.mp) * c.mp),
-    atk: Math.round((8 + L * 2 + st[c.main] * 1.2 + st.str * .2 + add.atk) * tierMul * buff),
-    def: Math.round((st.vit * .5 + add.def) * buff),
+    atk: Math.round((8 + L * 2 + st[c.main] * 1.2 + st.str * .2 + add.atk) * tierMul * buff * set.atk),
+    def: Math.round((st.vit * .5 + add.def) * buff * set.def),
     crit: Math.min(.6, .05 + st.luk * .0015 + (me.job === 'rogue' ? .1 : 0)),
     haste: Math.min(.35, st.dex * .0008),
   };
@@ -84,8 +85,8 @@ function stats() {
 // =====================================================================
 // 전투
 // =====================================================================
-const liveMons = () => { const list = state.mons.filter(m => !m.dead && m.rx !== undefined && (!NET.on || now - m.seen < .5)); if (tower) list.push(...tower.mons.filter(m => !m.dead)); const d = duelTarget(); if (d) list.push(d); const boss = raidTarget(); if (boss) list.push(boss); return list; };
-const msize = m => MONS[m.type].size * (m.elite ? 1.45 : 1);
+const liveMons = () => { const list = state.mons.filter(m => !m.dead && m.rx !== undefined && (!NET.on || now - m.seen < .5)); if (tower) list.push(...tower.mons.filter(m => !m.dead)); const d = duelTarget(); if (d) list.push(d); list.push(...raidTargets()); return list; };
+const msize = m => MONS[m.type].size * (m.elite ? 1.45 : 1) * (m.grow || 1);
 const monCY = m => m.ry - 6 * msize(m);
 const monName = m => (m.elite ? '정예 ' : '') + MONS[m.type].name;
 function floatText(x, y, text, col, size = 1) { floats.push({ x, y, text, col, size, t: 0 }); if (floats.length > 80) floats.shift(); }
@@ -102,7 +103,7 @@ function hitMon(m, mult) {
   if (m.duel) return duelHit(m, d, crit);
   if (m.raid) return raidHit(m, d, crit);
   if (!m.local && World.inTown(me.x, me.y)) return;   // 마을 안에서는 몬스터를 못 때림
-  m.flash = .12; SFX.play(crit ? 'crit' : 'hit');
+  m.flash = .12; SFX.play(crit ? 'crit' : 'hit'); MOTION.hit(m, crit);
   floatText(m.rx + rand(-4, 4), m.ry - 16 * msize(m) - 2, fmt(d) + (crit ? '!' : ''), crit ? '#ffd84a' : '#ffffff', crit ? 1.3 : 1);
   sparks(m.rx, monCY(m), '#ffffff', 3, 50);
   m.hp -= d;
@@ -123,6 +124,11 @@ function shoot(kind, x, y, ax, ay, mult, col, own = true) {
   const p = PROJ[kind];
   projs.push({ k: kind, x, y, vx: ax * p.v, vy: ay * p.v, life: p.life, mult, col, own, pierce: p.pierce, boom: p.boom, done: new Set() });
   if (own) NET.on && NET.send({ t: 'shot', k: 'proj', kind, x, y, vx: ax, vy: ay, col });
+}
+// 직업별 스킬 연출: 내 화면에 그리고 다른 사람에게도 알림
+function skfx(type, x, y, r, ax, ay) {
+  MOTION.add(me.job, type, x, y, r, ax, ay);
+  if (NET.on) NET.send({ t: 'shot', k: 'sk', kind: type, x, y, vx: ax, vy: ay, r, col: CLASSES[me.job].col });
 }
 function effect(k, x, y, r, col, extra) {
   drawEffect(k, x, y, r, col, extra);
@@ -167,37 +173,39 @@ function useSkill(i) {
   floatText(me.x, me.y - 34, sk.name + '!', col, 1.1);
   me.swingT = SWING; me.swingA = Math.atan2(ay, ax);
   SFX.play({ arc: 'swing', spin: 'spin', shot: CLASSES[me.job].basic === 'bullet' ? 'gun' : 'fire', multi: CLASSES[me.job].basic === 'bullet' ? 'gun' : 'arrow', target: 'bolt', dash: 'dash', rain: 'bolt', heal: 'heal', buff: 'buff', summon: 'summon', nova: 'nova' }[sk.type]);
+  if (sk.type === 'nova') MOTION.ultimate(sk.name);
   switch (sk.type) {
-    case 'arc': effect('swing', x, y, 30 * big, col, [ax, ay]); hitArc(x, y, ax, ay, 44 * big, mult); sparks(x + ax * 24, y + ay * 24, col, 12); break;
-    case 'spin': effect('ring', x, y, 50 * big, col); hitArea(x, y, 50 * big, mult); break;
-    case 'shot': shoot('big', x, y, ax, ay, mult, col); break;
+    case 'arc': skfx('arc', x, y, 44 * big, ax, ay); hitArc(x, y, ax, ay, 44 * big, mult); break;
+    case 'spin': skfx('spin', x, y, 50 * big, ax, ay); hitArea(x, y, 50 * big, mult); break;
+    case 'shot': skfx('shot', x, y, 20, ax, ay); shoot('big', x, y, ax, ay, mult, col); projs[projs.length - 1].job = me.job; break;
     case 'multi': {
       const n = 2 + Math.min(5, sk.tier + 1);
+      skfx('multi', x, y, 20, ax, ay);
       for (let k = 0; k < n; k++) {
         const a = Math.atan2(ay, ax) + (k - (n - 1) / 2) * .17;
         shoot(CLASSES[me.job].basic === 'melee' ? 'dagger' : CLASSES[me.job].basic, x, y, Math.cos(a), Math.sin(a), mult, col);
       }
       break;
     }
-    case 'target': { const tx = x + ax * 75, ty = y + ay * 75; effect('bolt', tx, ty, 46 * big, col); hitArea(tx, ty, 46 * big, mult); break; }
+    case 'target': { const tx = x + ax * 75, ty = y + ay * 75; skfx('target', tx, ty, 46 * big, ax, ay); hitArea(tx, ty, 46 * big, mult); break; }
     case 'dash': {
       for (let k = 0; k < 9; k++) if (canStand(me.x + ax * 10, me.y + ay * 10)) { me.x += ax * 10; me.y += ay * 10; if (k % 2 === 0) { sparks(me.x, me.y - 7, col, 5); hitArea(me.x, me.y - 7, 24, mult / 2); } }
-      me.hurtT = .3; effect('ring', me.x, me.y - 7, 34, col); break;
+      me.hurtT = .3; skfx('dash', me.x, me.y - 7, 34, ax, ay); break;
     }
     case 'rain': {
       const tx = x + ax * 70, ty = y + ay * 70, n = 8 + sk.tier;
-      for (let k = 0; k < n; k++) timers.push({ t: k * .12, fn: () => { SFX.play('boom'); const bx = tx + rand(-55, 55), by = ty + rand(-45, 45); effect('bolt', bx, by, 26, col); hitArea(bx, by, 30, mult); } });
+      for (let k = 0; k < n; k++) timers.push({ t: k * .12, fn: () => { SFX.play('boom'); const bx = tx + rand(-55, 55), by = ty + rand(-45, 45); skfx('drop', bx, by, 26, ax, ay); hitArea(bx, by, 30, mult); } });
       break;
     }
     case 'heal': {
       const amt = Math.round(st.maxhp * (.25 + .05 * sk.tier + .03 * lv));
-      healMe(amt); effect('ring', x, y, 60, '#7fe088');
+      healMe(amt); skfx('heal', x, y, 60, ax, ay);
       if (NET.on) NET.send({ t: 'heal', pct: .2 + .05 * sk.tier + .02 * lv });
       break;
     }
-    case 'buff': me.buffT = 12 + lv * 2; me.buffPow = 1.2 + .08 * sk.tier + .03 * lv; effect('ring', x, y, 30, col); sys(`{muscle} ${sk.name}: ${me.buffT}초 동안 강해져요!`); break;
-    case 'summon': if (pets.length >= 3) pets.shift(); pets.push({ x: x + rand(-16, 16), y: y + rand(-12, 12), life: 18 + lv * 2, cd: 0, mult, col, tier: sk.tier }); effect('ring', x, y, 26, col); break;
-    case 'nova': effect('nova', x, y, 200, col); hitArea(x, y, 210, mult); if (me.job === 'cleric') healMe(st.maxhp); break;
+    case 'buff': me.buffT = 12 + lv * 2; me.buffPow = 1.2 + .08 * sk.tier + .03 * lv; skfx('buff', x, y, 30, ax, ay); sys(`{muscle} ${sk.name}: ${me.buffT}초 동안 강해져요!`); break;
+    case 'summon': if (pets.length >= 3) pets.shift(); pets.push({ name: sk.name, x: x + rand(-16, 16), y: y + rand(-12, 12), life: 18 + lv * 2, cd: 0, mult, col, tier: sk.tier }); skfx('summon', x, y, 26, ax, ay); break;
+    case 'nova': skfx('nova', x, y, 200, ax, ay); hitArea(x, y, 210, mult); if (me.job === 'cleric') healMe(st.maxhp); break;
   }
 }
 function healMe(n) { if (me.dead) return; me.hp = Math.min(stats().maxhp, me.hp + n); floatText(me.x, me.y - 26, '+' + fmt(n), '#7fe088'); }
@@ -487,7 +495,9 @@ function onNet(msg) {
   else if (msg.t === 'kill') onKill(msg.type, msg.x, msg.y, msg.elite, msg.share);
   else if (msg.t === 'dmg') { const m = state.mons[msg.mid]; if (m) m.flash = .12; }
   else if (msg.t === 'shot') {
-    if (msg.k === 'proj') { if (PROJ[msg.kind]) shoot(msg.kind, msg.x, msg.y, msg.vx, msg.vy, 0, msg.col, false); }
+    const from = NET.others.get(msg.id);
+    if (msg.k === 'proj') { if (PROJ[msg.kind]) { shoot(msg.kind, msg.x, msg.y, msg.vx, msg.vy, 0, msg.col, false); if (msg.kind === 'big' && from) projs[projs.length - 1].job = from.job; } }
+    else if (msg.k === 'sk') { if (from) MOTION.add(from.job, msg.kind, msg.x, msg.y, msg.r, msg.vx, msg.vy); }
     else drawEffect(msg.k, msg.x, msg.y, msg.r, msg.col, [msg.vx, msg.vy]);
     const o = NET.others.get(msg.id); if (o && Math.hypot(msg.vx, msg.vy) > .1) { o.hand ^= 1; o.swingT = SWING; o.swingA = Math.atan2(msg.vy, msg.vx); }
   } else if (msg.t === 'heal') { healMe(Math.round(stats().maxhp * msg.pct)); ring(me.x, me.y - 7, 30, '#7fe088'); }
@@ -579,6 +589,7 @@ function updatePlayer(dt) {
 
 function update(dt) {
   now += dt;
+  MOTION.update(dt);
   if (!NET.on) {
     const players = playing && !me.dead ? [{ id: 'me', x: me.x, y: me.y, dead: false }] : [];
     World.updateMonsters(state, players, dt, (pid, dmg, mid) => { monStrike(mid); takeHit(dmg); });
@@ -656,6 +667,10 @@ function drawChar(job, adv, x, y, dir, mv, anim, alpha = 1, armed = true, swing 
   const c = CLASSES[job];
   shadow(x, y, 6);
   if (adv >= 2) aura(x, y, AURA[adv], 9);
+  if (look && look.set) aura(x, y, '#6aff9a', 13);
+  const dead = alpha === .35;
+  if (!dead) MOTION.gearBack(job, adv, x, y, dir, mv);
+  if (mv && Math.random() < .08) parts.push({ x: x + rand(-4, 4), y: y - 1, vx: rand(-12, 12), vy: -18, life: .3, col: '#d8c8a8', s: 1 });
   if (adv >= 5 && Math.random() < .3) parts.push({ x: x + rand(-7, 7), y: y - rand(0, 14), vx: 0, vy: -50, life: .5, col: '#ffd84a', s: 1 });
   let bx = x, by = y;
   if (motion) {
@@ -665,11 +680,18 @@ function drawChar(job, adv, x, y, dir, mv, anim, alpha = 1, armed = true, swing 
   ctx.globalAlpha = alpha;
   const fr = motion ? (k < .6 ? 1 : 0) : mv ? Math.floor(anim * 8) % 2 : 0;
   const sp = getChar(job, adv >= 4 ? 4 : adv >= 3 ? 3 : 0, look && look.dye ? DYES[look.dye][1] : '')[dir][fr];
-  const ic = armed && c && getIcon(c.icon, c.col);
-  const idle = () => { if (ic && !motion) ctx.drawImage(dir === 1 ? ic.f : ic.c, Math.round(dir === 1 ? x - 13 : dir === 3 ? x - 11 : x + 1), Math.round(y - 14), 12, 12); };
+  const wr = look && look.wr || 0, wp = look && look.wp || 0;
+  const ic = armed && c && MOTION.weapon(job, wr), big = wr >= 4 ? 16 : 12;
+  if (motion) ATTACK.setSkin(wr >= 4 && ic ? { key: 'legend' + job, icon: c.icon, img: ic.c } : null);
+  const idle = () => { if (!ic || motion) return; const wx = Math.round(dir === 1 ? x - 1 - big : dir === 3 ? x - 11 : x + 1), wy = Math.round(y - 2 - big);
+    MOTION.weaponGlow(wx + big / 2, wy + big / 2, wr, wp, c.col, false); ctx.drawImage(dir === 1 ? ic.f : ic.c, wx, wy, big, big); MOTION.weaponGlow(wx + big / 2, wy + big / 2, wr, wp, c.col, true); ctx.globalAlpha = alpha; };
   if (dir === 3) idle();
   if (motion && motion.back) { motion.back(k, ang, bx, by - 7, c.col, hand); ctx.globalAlpha = alpha; }
-  const body = () => ctx.drawImage(sp, Math.round(bx - 8), Math.round(by - 16 - (fr ? 1 : 0)));
+  const breathe = !mv && !motion && Math.sin(now * 2.6 + x * .1) > .3 ? 1 : 0;   // 가만히 서면 숨쉬기
+  const body = () => {
+    if (dead) { ctx.save(); ctx.translate(Math.round(x), Math.round(y - 5)); ctx.rotate(Math.PI / 2); ctx.drawImage(sp, -8, -8); ctx.restore(); }
+    else ctx.drawImage(sp, Math.round(bx - 8), Math.round(by - 16 - (fr ? 1 : 0) + breathe), 16, 16 - breathe);
+  };
   const up = motion && Math.sin(ang) < -.5;   // 위를 공격할 땐 모션이 몸 뒤로
   if (!up) body();
   if (motion) { motion.front(k, ang, bx, by - 7, c.col, hand); ctx.globalAlpha = alpha; }
@@ -677,6 +699,7 @@ function drawChar(job, adv, x, y, dir, mv, anim, alpha = 1, armed = true, swing 
   if (look && look.hat) drawHat(look.hat, bx, by - (fr ? 1 : 0));
   if (dir !== 3) idle();
   ctx.globalAlpha = 1;
+  if (!dead) MOTION.gearFront(job, adv, bx, by - (fr ? 1 : 0), dir, mv);
 }
 function monStrike(mid) {
   const m = state.mons[mid]; if (!m || !playing) return;
@@ -690,8 +713,19 @@ function drawMon(m) {
   const lunge = m.atkT > 0 ? Math.sin((1 - m.atkT / .25) * Math.PI) * 7 : 0, lx = lunge * Math.cos(m.atkA || 0), ly = lunge * Math.sin(m.atkA || 0);
   shadow(m.rx, m.ry, 6 * size);
   if (m.elite) aura(m.rx, m.ry, '#ffd84a', 9 * size);
+  if (m.phase > 1) aura(m.rx, m.ry, m.phase > 2 ? '#b23aff' : '#ff3a2a', 9 * size + m.phase * 2);
+  if (m.phase > 2 && Math.random() < .5) parts.push({ x: m.rx + rand(-8, 8) * size, y: m.ry - rand(0, 16) * size, vx: 0, vy: -36, life: .5, col: Math.random() < .5 ? '#b23aff' : '#ff5a2a', s: 2 });
+  if (m.type === 'gumiho') for (const i of [0, 8, 1, 7, 2, 6, 3, 5, 4]) {   // 아홉 꼬리: 바깥부터 하나씩 테두리를 두르고 부채꼴로
+    const a = -Math.PI / 2 + (i - 4) * .3 + Math.sin(now * 2.4 + i) * .05, seg = [];
+    for (let k = 2; k <= 9; k++) {
+      const r = k * 2.2 * size, bend = Math.sin(now * 3 + k * .5 + i) * k * .25 - (i - 4) * k * k * .07;
+      seg.push([m.rx + Math.cos(a) * r - Math.sin(a) * bend, m.ry - s * .45 + Math.sin(a) * r + Math.cos(a) * bend, Math.max(2, Math.round([3, 4, 5, 6, 7, 7, 5, 3][k - 2] * size * .55)), k > 7 ? '#fff6e8' : i % 2 ? '#ff9a3a' : '#ffbc62']);
+    }
+    for (const [x, y, w] of seg) { ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y - w / 2) - 1, w + 2, w + 2); }
+    for (const [x, y, w, col] of seg) { ctx.fillStyle = col; ctx.fillRect(Math.round(x - w / 2), Math.round(y - w / 2), w, w); }
+  }
   ctx.globalAlpha = m.flash > 0 && Math.floor(now * 40) % 2 ? .4 : 1;
-  ctx.drawImage(getMonSpr(m.type)[m.face < 0 ? 1 : 0], Math.round(m.rx - s / 2 + lx), Math.round(m.ry - s + 1 - bob - float + ly), s, s);
+  ctx.drawImage(getMonSpr(m.type)[m.face < 0 ? 1 : 0], Math.round(m.rx - s / 2 + lx + (m.kx || 0)), Math.round(m.ry - s + 1 - bob - float + ly + (m.ky || 0)), s, s);
   ctx.globalAlpha = 1;
   if (m.hp < m.maxhp || d.boss || m.elite) {
     const w = 14 * size, y = m.ry - s - 4 - float;
@@ -700,7 +734,7 @@ function drawMon(m) {
   }
   if (playing && (d.boss || m.elite || Math.hypot(m.rx - me.x, m.ry - me.y) < 60)) {
     const diff = d.lv - me.lvl;
-    labels.push({ x: m.rx, y: m.ry - s - 5 - float, text: `${d.boss ? '{crown} ' : ''}Lv.${d.lv} ${monName(m)}`, col: d.boss || m.elite ? '#ffd84a' : diff > 8 ? '#ff7a6a' : diff < -10 ? '#9a9aa8' : '#ffffff', small: !d.boss });
+    labels.push({ x: m.rx, y: m.ry - s - 5 - float, text: `${d.boss ? '{crown} ' : ''}${m.title || `Lv.${d.lv} ${monName(m)}`}`, col: d.boss || m.elite ? '#ffd84a' : diff > 8 ? '#ff7a6a' : diff < -10 ? '#9a9aa8' : '#ffffff', small: !d.boss });
   }
 }
 
@@ -712,6 +746,7 @@ function render() {
   const cx = playing ? me.x : SPAWN.x + Math.sin(now * .05) * 1400, cy = playing ? me.y - 8 : SPAWN.y + Math.cos(now * .037) * 900;
   camX = clamp(cx - VW / 2, 0, Math.max(0, MW * TS - VW));
   camY = clamp(cy - VH / 2, 0, Math.max(0, MH * TS - VH));
+  if (playing) { const [qx, qy] = MOTION.offset(); camX += qx; camY += qy; }
   camX = Math.round(camX * S) / S; camY = Math.round(camY * S) / S;
   ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
 
@@ -805,21 +840,16 @@ function render() {
   }]);
   if (playing) ents.push([me.y, () => {
     if (me.riding) drawMount(me.mount, me.x, me.y, me.dir === 1 ? -1 : 1, me.mv);
-    drawChar(me.job, me.adv, me.x, me.y - (me.riding ? 9 : 0), me.dir, me.riding ? 0 : me.mv, me.anim, me.dead ? .35 : me.hurtT > 0 && Math.floor(now * 20) % 2 ? .45 : 1, !me.riding && !me.fishing, me.swingT, me.swingA, me.hand, me.look);
+    drawChar(me.job, me.adv, me.x, me.y - (me.riding ? 9 : 0), me.dir, me.riding ? 0 : me.mv, me.anim, me.dead ? .35 : me.hurtT > 0 && Math.floor(now * 20) % 2 ? .45 : 1, !me.riding && !me.fishing, me.swingT, me.swingA, me.hand, parseLook(lookKey(me.look)));
     nameLabel({ lvl: me.lvl, name: me.name, title: me.title, guild: NET.guild && NET.guild.name, bubble: me.bubble, bubbleT: me.bubbleT }, me.x, me.y, '#ffffff');
     const n = !me.dead && nearNpc();
     if (n && n.id !== 'dummy') labels.push({ x: n.x, y: n.y - 30, text: '[E] 말 걸기', col: '#ffffff', small: true });
   }]);
   ents.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
 
-  for (const p of pets) {
-    const b = Math.sin(now * 6 + p.x) * 2, r = 3 + p.tier * .5;
-    shadow(p.x, p.y + 8, 4);
-    ctx.fillStyle = OUT; ctx.fillRect(p.x - r - 1, p.y - r - 1 + b, r * 2 + 2, r * 2 + 2);
-    ctx.fillStyle = p.col; ctx.fillRect(p.x - r, p.y - r + b, r * 2, r * 2);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(p.x - 2, p.y - 2 + b, 1, 2); ctx.fillRect(p.x + 1, p.y - 2 + b, 1, 2);
-  }
+  for (const p of pets) MOTION.pet(p);
   for (const p of projs) {
+    if (p.job) { MOTION.projHead(p); continue; }
     const a = Math.atan2(p.vy, p.vx);
     if (p.k === 'arrow' || p.k === 'dagger' || p.k === 'bullet') {
       const step = p.k === 'dagger' ? Math.floor(now * 30) % 16 : angStep(a);
@@ -847,6 +877,8 @@ function render() {
     } else if (f.k === 'bolt') {
       for (let i = 0; i + 1 < f.pts.length; i++) pxLine(ctx, f.pts[i][0], f.pts[i][1], f.pts[i + 1][0], f.pts[i + 1][1], 4, f.col);
       for (let i = 0; i + 1 < f.pts.length; i++) pxLine(ctx, f.pts[i][0], f.pts[i][1], f.pts[i + 1][0], f.pts[i + 1][1], 2, '#ffffff');
+    } else if (f.k === 'sk') {
+      MOTION.draw(f, k);
     } else if (f.k === 'claw') {
       for (let i = -1; i <= 1; i++) { const l = Math.min(1, k * 2) * 12; pxLine(ctx, f.x + i * 4 - 5, f.y - 6, f.x + i * 4 - 5 + l * .7, f.y - 6 + l, 2, f.col); pxDot(ctx, f.x + i * 4 - 5 + l * .7, f.y - 6 + l, 2, '#ffffff'); }
     }
@@ -886,11 +918,12 @@ function render() {
   labels = [];
   for (const f of floats) {
     ctx.globalAlpha = clamp(2 - f.t * 2, 0, 1);
-    ctx.font = `bold ${Math.round((fs + 2) * f.size)}px Galmuri11, sans-serif`;
+    ctx.font = `bold ${Math.round((fs + 2) * f.size * (1 + Math.max(0, .14 - f.t) * (f.size > 1 ? 6 : 3)))}px Galmuri11, sans-serif`;
     ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.strokeText(f.text, sx(f.x), sy(f.y));
     ctx.fillStyle = f.col; ctx.fillText(f.text, sx(f.x), sy(f.y));
   }
   ctx.globalAlpha = 1;
+  if (playing) MOTION.drawCutin();
   if (playing) drawMini();
 }
 

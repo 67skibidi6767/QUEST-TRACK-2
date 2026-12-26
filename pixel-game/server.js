@@ -186,7 +186,8 @@ function social(p, msg) {
 }
 
 // ---------- 귓속말 · 우편 · 경매장 · 던전 (market.js) ----------
-const market = require('./market.js')({ World, channels, people, send: (p, o) => send(p, o), allPlayers, str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), cleanItem, dir: path.dirname(GUILD_FILE) });
+const market = require('./market.js')({ World, channels, people, send: (p, o) => send(p, o), allPlayers, str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), cleanItem, dir: path.dirname(GUILD_FILE), guildOf,
+  guildReward: (name, pts) => { const g = guilds[name]; if (g) { g.xp += pts; guildDirty = true; sendGuild(name); } } });
 
 // ---------- 캐릭터 이름은 한 사람만 (파일에 저장) ----------
 const NAME_FILE = path.join(path.dirname(GUILD_FILE), 'names.json');
@@ -201,7 +202,7 @@ const uidOf = token => crypto.createHash('sha256').update(token).digest('hex').s
 const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) => send(p, o), str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), leave: p => leave(p), dir: path.dirname(GUILD_FILE) });
 
 // ---------- 웹페이지 보내기 (정해진 파일만) ----------
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/motion.js': 'motion.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const countJoined = ch => { let n = 0; for (const p of ch.players.values()) if (p.joined) n++; return n; };
 
@@ -362,7 +363,7 @@ function onMessage(p, msg) {
       p.x = num(msg.x, 0, World.W * World.TILE, p.x); p.y = num(msg.y, 0, World.H * World.TILE, p.y);
       p.dir = num(msg.dir, 0, 3) | 0; p.mv = msg.mv ? 1 : 0;
       p.lvl = num(msg.lvl, 1, 100) | 0; p.hp = num(msg.hp, 0, 1e7) | 0; p.maxhp = num(msg.maxhp, 1, 1e7) | 0;
-      p.job = str(msg.job, 10); p.adv = num(msg.adv, 0, 5) | 0; p.dead = !!msg.dead; p.title = str(msg.title, 14); p.mount = str(msg.mount, 8); p.look = str(msg.look, 16);
+      p.job = str(msg.job, 10); p.adv = num(msg.adv, 0, 5) | 0; p.dead = !!msg.dead; p.title = str(msg.title, 14); p.mount = str(msg.mount, 8); p.look = str(msg.look, 24);
       break;
     case 'hit': {
       const m = ch.state.mons[msg.mid | 0];
@@ -374,7 +375,7 @@ function onMessage(p, msg) {
       break;
     }
     case 'shot':
-      if (!['proj', 'basic', 'swing', 'ring', 'bolt', 'nova'].includes(msg.k)) return;
+      if (!['proj', 'basic', 'swing', 'ring', 'bolt', 'nova', 'sk'].includes(msg.k)) return;
       broadcast(ch, { t: 'shot', id: p.id, k: msg.k, kind: str(msg.kind, 8), x: num(msg.x, 0, 6000), y: num(msg.y, 0, 3000),
                       vx: num(msg.vx, -1, 1, 0), vy: num(msg.vy, -1, 1, 0), r: num(msg.r, 0, 220), col: color(msg.col) }, p.id);
       break;

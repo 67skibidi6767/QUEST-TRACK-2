@@ -174,6 +174,7 @@ const WINDOWS = {
     return ['{chart} 캐릭터',
       el('p', { textContent: `${me.name} · Lv.${me.lvl} ${jobName(me.job, me.adv)}${me.job !== 'novice' ? ` (주 능력치: ${STAT_NAMES[c.main]})` : ''}` }),
       el('p', { textContent: `공격 ${fmt(st.atk)} · 방어 ${fmt(st.def)} · HP ${fmt(st.maxhp)} · MP ${fmt(st.maxmp)} · 치명타 ${(st.crit * 100).toFixed(1)}%` }),
+      el('p', { textContent: (() => { const s = setOf(me.equip); return s.count >= 2 ? `{star} ${s.name} 세트 ${s.count}부위: ${SET_STEPS.filter(x => s.count >= x[0]).map(x => x[1]).join(' · ')}` : `세트 효과: 같은 이름의 장비를 2 · 4 · 6개 입으면 ${SET_STEPS.map(x => x[1]).join(' / ')}`; })() }),
       el('p', { textContent: `남은 스탯 포인트: ${me.pt}` }),
       Object.entries(STAT_NAMES).map(([k, n]) => row(info(`${n}  ${me.stats[k]}${st[k] > me.stats[k] ? ` (+${st[k] - me.stats[k]})` : ''}`,
         { str: '공격력', dex: '공격 속도 (궁수·총사 공격력)', int: 'MP (마법 직업 공격력)', vit: 'HP와 방어력', luk: '치명타 (도적 공격력)' }[k]),
@@ -227,9 +228,9 @@ const WINDOWS = {
       info(me.dex[m.id] ? `${m.boss ? '{crown} ' : ''}${m.name}  Lv.${m.lv}` : '???', me.dex[m.id] ? `HP ${fmt(m.hp)} · 공격 ${fmt(m.atk)} · 처치 ${fmt(me.dex[m.id])}` : '아직 잡은 적 없음')))])],
 
   map: () => {
-    const c = canvas(684, 360); c.className = 'bigmap'; drawMap(c.getContext('2d'), 684, 360, true);
+    const c = canvas(World.W * 2, World.H * 2); c.className = 'bigmap'; drawMap(c.getContext('2d'), c.width, c.height, true);
     const g = c.getContext('2d'); g.font = '12px Galmuri11, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = OUT; g.fillStyle = '#fff';
-    for (const r of World.REGIONS) { const p = r.seed || { cloud: [292, 40], abyss: [292, 128] }[r.id]; const x = p[0] * 2, y = p[1] * 2, t = `${r.name} ${r.lv}`; g.strokeText(t, x, y); g.fillText(t, x, y); }
+    for (const r of World.REGIONS) { const p = r.seed || { cloud: [292, 40], abyss: [292, 128], blossom: [388, 90] }[r.id]; const x = p[0] * 2, y = p[1] * 2, t = `${r.name} ${r.lv}`; g.strokeText(t, x, y); g.fillText(t, x, y); }
     return ['{map} 세계 지도', c,
       el('p', { textContent: '발견한 순간이동 비석 (싸우는 중에는 못 써요)' }),
       el('div', 'tabs', ...WAYPOINTS.map(w => btn(w.name, () => {

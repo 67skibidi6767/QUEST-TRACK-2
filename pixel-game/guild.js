@@ -170,6 +170,10 @@ function myGuildPage(g) {
       return row(i, btn('공지 바꾸기', () => { NET.send({ t: 'g_notice', text: i.value }); gForm.notice = null; }));
     })() : el('p', { textContent: '{horn} ' + (g.notice || '공지 없음') }),
     el('p', { textContent: '길드 채팅: /g 할 말' }),
+    el('h3', { textContent: '길드 보스' }),
+    el('p', { textContent: `길드 수호룡 (Lv.${RAID_REWARD[3].lv} 부터). 같은 서버의 길드원은 싸우는 중에도 참가할 수 있어요. 때린 사람 모두 ${fmt(RAID_REWARD[3].gold)} G, 강화석 ${RAID_REWARD[3].stone}개 · 길드 포인트 +300 · 잡으면 10분 뒤에 다시.` }),
+    raid ? btn('던전에서 나가기', () => { closeAll(); leaveRaid(); }, 'gray')
+      : btn('길드 보스 열기 · 참가', () => { closeAll(); NET.send({ t: 'r_start', tier: 3 }); }, 'green', me.lvl < RAID_REWARD[3].lv),
     master ? [
       el('h3', { textContent: `가입 신청 ${g.requests.length}건` }),
       g.requests.length ? g.requests.map(r => row(info(r.name, `Lv.${r.lvl}`),

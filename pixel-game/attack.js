@@ -7,7 +7,11 @@ const ATTACK = (function () {
   const ease = k => 1 - (1 - Math.min(1, k)) ** 3;
   const dirv = a => [Math.cos(a), Math.sin(a)];
   // 무기 그림을 (cx, cy)에 spin 각도로
-  const weapon = (icon, col, cx, cy, spin) => ctx.drawImage(rotated(icon + col, getIcon(icon, col).c, angStep(spin)), Math.round(cx - 12), Math.round(cy - 12));
+  let skin = null;   // 전설 무기를 들었으면 { key, icon, img } 를 drawChar 가 넣어 줌
+  const weapon = (icon, col, cx, cy, spin) => {
+    const s = skin && skin.icon === icon ? skin : null;
+    ctx.drawImage(rotated(s ? s.key : icon + col, s ? s.img : getIcon(icon, col).c, angStep(spin)), Math.round(cx - 12), Math.round(cy - 12));
+  };
   const held = (icon, col, x, y, a, dist, spin) => weapon(icon, col, x + Math.cos(a) * dist, y + Math.sin(a) * dist, spin);
   const blade = a => a + Math.PI / 4;   // 검·도끼·지팡이 그림은 오른쪽 위를 향해 있음
   const star = (x, y, r, col) => { pxLine(ctx, x - r, y, x + r, y, 2, col); pxLine(ctx, x, y - r, x, y + r, 2, col); pxDot(ctx, x, y, 3, '#ffffff'); };
@@ -15,6 +19,7 @@ const ATTACK = (function () {
   const at = (x, y, a, f, s = 0) => [x + Math.cos(a) * f - Math.sin(a) * s, y + Math.sin(a) * f + Math.cos(a) * s];
 
   return {
+    setSkin: s => { skin = s; },
     // 모험가: 작은 칼질
     novice: {
       body: (k, a) => dirv(a).map(v => v * wave(k) * 2),

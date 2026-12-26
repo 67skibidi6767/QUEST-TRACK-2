@@ -1,6 +1,6 @@
 // 게임 쪽 온라인 추가 기능: 우편, 경매장, 파티 보스 던전
 'use strict';
-let raid = null;   // { type, rx, ry, hp, maxhp, tele }
+let raid = null;   // { type, rx, ry, hp, maxhp, tele, phase, room, mobs }
 const newRef = () => Math.random().toString(36).slice(2, 10);
 const stripK = ({ k, ...it }) => it;
 const itemLabel = it => `${itemName(it)}${it.n > 1 ? ' x' + it.n : ''}`;
@@ -49,12 +49,20 @@ function auctionBuy(a) {
 }
 
 // ---------- 던전 ----------
-const RAID_REWARD = [{ lv: 10, gold: 1500, stone: 3, egg: .15 }, { lv: 40, gold: 8000, stone: 8, egg: .3 }, { lv: 70, gold: 25000, stone: 15, egg: .6 }];
-const raidTarget = () => raid && raid.hp > 0 ? { raid: true, id: -7, type: raid.type, rx: raid.rx, ry: raid.ry, hp: raid.hp, maxhp: raid.maxhp, dead: false, elite: false, face: me.x < raid.rx ? -1 : 1, mv: 1, flash: raid.flash, seen: now } : null;
+const RAID_REWARD = [{ lv: 10, gold: 1500, stone: 3, egg: .15 }, { lv: 40, gold: 8000, stone: 8, egg: .3 }, { lv: 70, gold: 25000, stone: 15, egg: .6 }, { lv: 30, gold: 12000, stone: 10, egg: .4 }];   // 마지막은 길드 보스
+function raidTargets() {   // 지금 때릴 수 있는 것: 졸개들 또는 보스
+  if (!raid) return [];
+  const face = x => me.x < x ? -1 : 1;
+  const list = [...raid.mobs.values()].filter(m => m.hp > 0).map(m => Object.assign(m, { face: face(m.rx), seen: now }));
+  if (raid.hp > 0) list.push({ raid: true, boss: true, id: -7, type: raid.type, rx: raid.rx, ry: raid.ry, hp: raid.hp, maxhp: raid.maxhp, dead: false, elite: false,
+    face: face(raid.rx), mv: 1, flash: raid.flash, seen: now, phase: raid.phase, grow: raid.grow, title: raid.name });
+  return list;
+}
 function raidHit(m, d, crit) {
-  NET.send({ t: 'r_hit', dmg: d }); SFX.play(crit ? 'crit' : 'hit');
-  raid.flash = .12; me.combatT = 4;
-  floatText(raid.rx + rand(-8, 8), raid.ry - 30, fmt(d) + (crit ? '!' : ''), crit ? '#ffd84a' : '#ffffff', crit ? 1.3 : 1);
+  NET.send({ t: 'r_hit', dmg: d, mob: m.mob }); SFX.play(crit ? 'crit' : 'hit'); me.combatT = 4;
+  if (m.mob) { m.flash = .12; m.hp -= d; MOTION.hit(m, crit); } else raid.flash = .12;
+  floatText(m.rx + rand(-8, 8), m.ry - 16 * msize(m) - 2, fmt(d) + (crit ? '!' : ''), crit ? '#ffd84a' : '#ffffff', crit ? 1.3 : 1);
+  sparks(m.rx, monCY(m), '#ffffff', 3, 50);
 }
 function leaveRaid() {
   if (!raid) return;
@@ -76,9 +84,26 @@ function onlineNet(msg) {
   } else if (msg.t === 'r_enter') {
     closeAll(); tower = null; me.riding = false; me.fishing = null; drops = []; pets = []; projs = []; timers = [];
     me.x = ARENA_C.x + rand(-40, 40); me.y = ARENA_C.y + 70; me.hp = stats().maxhp;
-    raid = { type: msg.type, rx: ARENA_C.x, ry: ARENA_C.y - 50, hp: 0, maxhp: 1, tele: [], flash: 0 };
-    banner('보스 던전', msg.name); SFX.play('boss');
-  } else if (msg.t === 'r_s' && raid) Object.assign(raid, { type: msg.type, x: msg.x, y: msg.y, hp: msg.hp, maxhp: msg.maxhp, tele: msg.tele });
+    raid = { rx: ARENA_C.x, ry: ARENA_C.y - 50, hp: 0, maxhp: 1, tele: [], flash: 0, phase: 1, grow: 1, room: msg.guild ? 3 : 0, mobs: new Map(), name: msg.name };
+    banner(msg.guild ? '길드 보스' : '보스 던전', msg.name); SFX.play('boss');
+  } else if (msg.t === 'r_s' && raid) {
+    Object.assign(raid, { type: msg.type, x: msg.x, y: msg.y, hp: msg.hp, maxhp: msg.maxhp, tele: msg.tele, phase: msg.phase, grow: msg.grow });
+    const alive = new Set();
+    for (const [i, type, x, y, hp, maxhp, elite] of msg.mobs) {
+      let m = raid.mobs.get(i);
+      if (!m) raid.mobs.set(i, m = { raid: true, mob: i, id: -100 - i, type, rx: x, ry: y, hp, maxhp, elite: !!elite, mv: 1, flash: 0, dead: false });
+      Object.assign(m, { x, y, hp }); alive.add(i);
+    }
+    for (const i of raid.mobs.keys()) if (!alive.has(i)) raid.mobs.delete(i);
+  } else if (msg.t === 'r_room' && raid) {
+    raid.room = msg.room;
+    banner(msg.room === 3 ? '보스 방' : `${msg.room}번 방`, msg.room === 3 ? raid.name : '졸개를 모두 물리쳐!'); SFX.play(msg.room === 3 ? 'boss' : 'success');
+  } else if (msg.t === 'r_clear' && raid) { sys('{sword} 방을 정리했어요! 다음 방으로...'); me.hp = Math.min(stats().maxhp, me.hp + Math.round(stats().maxhp * .3)); }
+  else if (msg.t === 'r_down' && raid) {
+    sparks(msg.x, msg.y - 8, MONS[msg.type].c1, 16); SFX.play('kill'); gainXp(Math.round(needXp(me.lvl) * (msg.elite ? .03 : .01)));
+  } else if (msg.t === 'r_phase' && raid) {
+    banner(msg.phase === 3 ? '보스가 폭주했어요!' : '보스가 분노했어요!', msg.phase === 3 ? '마지막 힘을 내!' : '공격이 거세져요'); SFX.play('boss'); MOTION.shake(msg.phase * 3, .5);
+  }
   else if (msg.t === 'r_boom' && raid && !me.dead) {
     ring(msg.x, msg.y, msg.r, '#ff6a3a', .4); SFX.play('boom');
     if (Math.hypot(me.x - msg.x, me.y - msg.y) < msg.r) {
@@ -91,8 +116,8 @@ function onlineNet(msg) {
     const rw = RAID_REWARD[msg.tier];
     me.gold += rw.gold; addItem('stone', rw.stone); if (Math.random() < rw.egg) { addItem('egg'); sys('{gift} 펫 알이 나왔어요!'); }
     gainXp(Math.round(needXp(me.lvl) * .25));
-    sys(`{trophy} 던전 보스 처치! ${fmt(rw.gold)} G, 강화석 ${rw.stone}개`);
-    banner('던전 성공!', `${fmt(rw.gold)} G`); SFX.play('levelup'); saveGame();
+    sys(`{trophy} ${msg.tier === 3 ? '길드 보스' : '던전 보스'} 처치! ${fmt(rw.gold)} G, 강화석 ${rw.stone}개${msg.tier === 3 ? ', 길드 포인트 +300' : ''}`);
+    banner(msg.tier === 3 ? '길드 보스 격파!' : '던전 성공!', `${fmt(rw.gold)} G`); SFX.play('levelup'); saveGame();
   }
 }
 
@@ -100,10 +125,16 @@ function updateRaid(dt) {
   if (!raid) return;
   if (raid.x !== undefined) { raid.rx += (raid.x - raid.rx) * Math.min(1, dt * 10); raid.ry += (raid.y - raid.ry) * Math.min(1, dt * 10); }
   if (raid.flash > 0) raid.flash -= dt;
+  for (const m of raid.mobs.values()) {
+    if (m.x !== undefined) { m.rx += (m.x - m.rx) * Math.min(1, dt * 10); m.ry += (m.y - m.ry) * Math.min(1, dt * 10); }
+    if (m.flash > 0) m.flash -= dt;
+  }
   if (me.dead) raid = null;
 }
 function raidFloor() {   // 터지기 전에 바닥에 뜨는 빨간 원
   if (!raid) return;
+  const tint = ['', '#2a6aff', '#8a3aff', raid.phase > 2 ? '#c81a4a' : '#ff6a2a'][raid.room];   // 방마다 바닥 빛깔
+  if (tint) { ctx.globalAlpha = .1; ctx.fillStyle = tint; ctx.fillRect(camX, camY, VW + 2, VH + 2); ctx.globalAlpha = 1; }
   for (const [x, y, r, k] of raid.tele) {
     ctx.globalAlpha = .18 + k * .22; ctx.fillStyle = '#ff3a3a';
     ctx.beginPath(); ctx.arc(x, y, r * k, 0, Math.PI * 2); ctx.fill();
@@ -111,7 +142,7 @@ function raidFloor() {   // 터지기 전에 바닥에 뜨는 빨간 원
   }
 }
 function raidEntities(ents) {
-  const m = raidTarget(); if (m) ents.push([m.ry, () => drawMon(m)]);
+  for (const m of raidTargets()) ents.push([m.ry, () => drawMon(m)]);
 }
 
 // ---------- 창 ----------
@@ -151,8 +182,8 @@ Object.assign(WINDOWS, {
   raid: () => {
     if (!NET.on) return needServer('{crown} 파티 보스 던전');
     return ['{crown} 파티 보스 던전',
-      el('p', { textContent: '파티장이 열면 파티원이 같이 들어가요. 혼자서도 돼요. 바닥의 빨간 원이 터지기 전에 피해! 쓰러지면 밖으로 나가요.' }),
-      raid ? btn('던전에서 나가기', () => { closeAll(); leaveRaid(); }, 'gray') : RAID_REWARD.map((rw, i) => {
+      el('p', { textContent: '파티장이 열면 파티원이 같이 들어가요. 혼자서도 돼요. 졸개 방 두 곳을 지나면 보스 방! 바닥의 빨간 원이 터지기 전에 피해. 보스는 체력이 줄면 더 사나워져요.' }),
+      raid ? btn('던전에서 나가기', () => { closeAll(); leaveRaid(); }, 'gray') : RAID_REWARD.slice(0, 3).map((rw, i) => {
         const boss = Object.values(MONS).filter(m => m.boss).sort((a, b) => Math.abs(a.lv - rw.lv) - Math.abs(b.lv - rw.lv))[0];
         return row(info(`${['쉬움', '보통', '어려움'][i]}: ${boss.name}`, `Lv.${rw.lv} 부터 · ${fmt(rw.gold)} G, 강화석 ${rw.stone}개, 경험치, 가끔 펫 알`),
           btn('들어가기', () => { closeAll(); NET.send({ t: 'r_start', tier: i }); }, 'green', me.lvl < rw.lv)); })];

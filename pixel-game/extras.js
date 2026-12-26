@@ -20,6 +20,7 @@ function drawMarkers(dot, full) {
 function weatherNow() {
   const reg = World.regionAt(me.x, me.y); if (!reg) return '';
   const slot = Math.floor(Date.now() / 180000), k = ((slot * 7919 + reg.id.length * 131 + reg.id.charCodeAt(0) * 37) % 100 + 100) % 100;
+  if (reg.id === 'blossom') return 'petal';
   if (reg.id === 'snow') return k < 70 ? 'snow' : '';
   if (reg.id === 'desert') return k < 30 ? 'sand' : '';
   if (reg.id === 'lava') return k < 50 ? 'ash' : '';
@@ -33,6 +34,7 @@ function drawWeather() {
   const each = (n, vx, vy, fn) => { for (let i = 0; i < n; i++) fn(camX - 30 + mod(i * 97.3 + now * vx - camX, W_), camY - 20 + mod(i * 53.7 + now * vy * (1 + (i % 4) * .15) - camY, H_), i); };
   if (w === 'rain') { ctx.fillStyle = 'rgba(30,40,80,.18)'; ctx.fillRect(camX - 2, camY - 2, VW + 4, VH + 4); ctx.fillStyle = 'rgba(180,215,255,.7)'; each(110, -40, 260, (x, y) => { ctx.fillRect(x, y, 1, 3); ctx.fillRect(x - 1, y + 3, 1, 3); }); }
   else if (w === 'snow') { ctx.fillStyle = '#ffffff'; each(90, 8, 24, (x, y, i) => ctx.fillRect(x + Math.sin(now + i) * 6, y, i % 3 ? 1 : 2, i % 3 ? 1 : 2)); }
+  else if (w === 'petal') each(60, -22, 20, (x, y, i) => { ctx.fillStyle = i % 3 ? '#ffc0da' : '#ff8ab8'; ctx.fillRect(x + Math.sin(now * 2 + i) * 5, y, 2, 1); ctx.fillRect(x + Math.sin(now * 2 + i) * 5 + 1, y + 1, 1, 1); });
   else if (w === 'sand') { ctx.fillStyle = 'rgba(210,160,80,.16)'; ctx.fillRect(camX - 2, camY - 2, VW + 4, VH + 4); ctx.fillStyle = 'rgba(240,205,130,.7)'; each(80, 190, 14, (x, y) => ctx.fillRect(x, y, 5, 1)); }
   else if (w === 'ash') { ctx.fillStyle = '#b0a0a0'; each(50, -10, 18, (x, y) => ctx.fillRect(x, y, 2, 1)); ctx.fillStyle = '#ff9a3a'; each(18, 6, -22, (x, y) => ctx.fillRect(x, y, 1, 1)); }
   else for (let i = 0; i < 9; i++) { const x = camX - 80 + mod(i * 131 + now * 9 - camX, VW + 160), y = camY + mod(i * 71 - camY, VH); ctx.fillStyle = 'rgba(220,230,245,.11)'; ctx.fillRect(x, y, 90, 22); ctx.fillRect(x + 16, y - 9, 52, 40); }
@@ -43,8 +45,9 @@ function drawWeather() {
 // =====================================================================
 const DYES = { red: ['빨강', '#e8414f', 1000], blue: ['파랑', '#3a7ad8', 1000], green: ['초록', '#4aa84a', 1000], purple: ['보라', '#8a4ac8', 1500], pink: ['분홍', '#ff8ac8', 1500], black: ['검정', '#3a3448', 3000], white: ['하양', '#f4f4ff', 3000], gold: ['황금', '#ffc830', 20000] };
 const HATS = { ribbon: ['리본', 800], straw: ['밀짚모자', 1500], santa: ['산타 모자', 2000], wizard: ['마법사 모자', 3000], crown: ['왕관', 30000] };
-const lookKey = l => l ? `${l.dye || ''}|${l.hat || ''}` : '';
-const parseLook = s => { const [dye, hat] = String(s || '').split('|'); return { dye: DYES[dye] ? dye : '', hat: HATS[hat] ? hat : '' }; };
+// 염색 | 모자 | 무기 등급 | 무기 강화 | 세트 6부위
+const lookKey = l => { if (!l) return ''; const w = me && me.equip.weapon; return `${l.dye || ''}|${l.hat || ''}|${w ? w.rar : 0}|${w ? w.plus : 0}|${me && setOf(me.equip).count >= 6 ? 1 : 0}`; };
+const parseLook = s => { const [dye, hat, wr, wp, set] = String(s || '').split('|'); return { dye: DYES[dye] ? dye : '', hat: HATS[hat] ? hat : '', wr: clamp(wr | 0, 0, 4), wp: clamp(wp | 0, 0, 20), set: set === '1' }; };
 // (x, y) 는 발 위치
 function drawHat(hat, x, y, g = ctx) {
   const X = Math.round(x), Y = Math.round(y) - 16;

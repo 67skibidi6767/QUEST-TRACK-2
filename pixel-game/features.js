@@ -25,23 +25,49 @@ const PETS = {
   ghost: { name: '유령이',   shape: 'ghost',    c1: '#e8f0ff', c2: '#ff8ac8', bonus: { int: 4 },  w: 8 },
   drake: { name: '아기용',   shape: 'dragon',   c1: '#e8502a', c2: '#ffd84a', bonus: { str: 4, dex: 4, int: 4, vit: 4, luk: 4 }, w: 2 },
 };
+// 진화: Lv.5 에 1차, Lv.10 에 2차. 모습·이름이 바뀌고 능력치가 더 오름
+const PET_EVO = {
+  chick: [['불꽃닭', '#ff9a3a', '#e8414f'], ['불사조', '#ff5a2a', '#ffe04a']],
+  mochi: [['왕찹쌀', '#ffd0e8', '#ff6aa8'], ['무지개 젤리', '#a8f0ff', '#c060ff']],
+  pup:   [['들개', '#a86a3a', '#f0d0a0'], ['은빛 늑대왕', '#e8f0ff', '#6ac8ff']],
+  bat:   [['밤날개', '#4a2a6a', '#ff6ab0'], ['흡혈 군주', '#2a1030', '#ff2a4a']],
+  ghost: [['도깨비불', '#8ae8ff', '#3a7ad8'], ['영혼 여왕', '#f0e0ff', '#b06aff']],
+  drake: [['화룡', '#d8301a', '#ffb02a'], ['황금룡', '#ffd84a', '#ffffff']],
+};
+const EVO_MUL = [1, 1.25, 1.5];
+const petStage = lv => lv >= 10 ? 2 : lv >= 5 ? 1 : 0;
+const petName = (id, lv) => petStage(lv) ? PET_EVO[id][petStage(lv) - 1][0] : PETS[id].name;
+const petStat = (v, lv) => Math.round(v * lv * EVO_MUL[petStage(lv)]);
 const petCache = {};
-function petSpr(id) {
-  if (!petCache[id]) { const p = PETS[id], c = spr(SHAPES[p.shape], { A: p.c1, B: p.c2, W: '#ffffff', N: '#222222' }); petCache[id] = [c, flipC(c)]; }
-  return petCache[id];
+function petSpr(id, lv = 1) {
+  const st = petStage(lv), k = id + st;
+  if (!petCache[k]) { const p = PETS[id], [c1, c2] = st ? PET_EVO[id][st - 1].slice(1) : [p.c1, p.c2], c = spr(SHAPES[p.shape], { A: c1, B: c2, W: '#ffffff', N: '#222222' }); petCache[k] = [c, flipC(c)]; }
+  return petCache[k];
+}
+function drawPet(id, lv, x, y, face) {
+  const st = petStage(lv), b = Math.abs(Math.sin(now * 6)) * 2, size = [12, 16, 20][st], col = st && PET_EVO[id][st - 1][2];
+  shadow(x, y, 4 + st);
+  if (st) aura(x, y, col, 6 + st * 2);
+  if (st === 2) for (const side of [-1, 1]) {   // 2차 진화는 날개
+    const up = Math.sin(now * 8) * 3;
+    pxLine(ctx, x + side * 4, y - 9 - b, x + side * 13, y - 16 - b - up, 3, col); pxLine(ctx, x + side * 4, y - 7 - b, x + side * 12, y - 9 - b - up, 2, '#ffffff');
+  }
+  ctx.drawImage(petSpr(id, lv)[face < 0 ? 1 : 0], Math.round(x - size / 2), Math.round(y - size + 1 - b), size, size);
 }
 function petBonus() {
   const id = me && me.pet, lv = id && me.petLv[id];
   if (!lv) return {};
-  return Object.fromEntries(Object.entries(PETS[id].bonus).map(([k, v]) => [k, v * lv]));
+  return Object.fromEntries(Object.entries(PETS[id].bonus).map(([k, v]) => [k, petStat(v, lv)]));
 }
 function hatch() {
   let x = Math.random() * 100, id = 'chick';
   for (const k in PETS) { x -= PETS[k].w; if (x <= 0) { id = k; break; } }
-  me.petLv[id] = Math.min(10, (me.petLv[id] || 0) + 1);
+  const was = me.petLv[id] || 0;
+  me.petLv[id] = Math.min(10, was + 1);
   if (!me.pet) me.pet = id;
   SFX.play('rare'); ring(me.x, me.y - 8, 30, PETS[id].c1, .6);
-  ask(`알이 깨지고 ${PETS[id].name} 이(가) 나왔어! (Lv.${me.petLv[id]})`, null);
+  const lv = me.petLv[id];
+  ask(was && petStage(lv) > petStage(was) ? `{star} ${petName(id, was)} 이(가) ${petName(id, lv)}(으)로 진화했어! (Lv.${lv})` : `알이 깨지고 ${petName(id, lv)} 이(가) 나왔어! (Lv.${lv})`, null);
 }
 const follower = { x: 0, y: 0, face: 1 };
 
@@ -52,6 +78,10 @@ const MOUNTS = {
   horse: { name: '갈색 말', price: 2000,   lv: 10, speed: 130, body: '#9a6a3a', mane: '#4a2a1a' },
   white: { name: '백마',    price: 15000,  lv: 30, speed: 150, body: '#f0f0f8', mane: '#c8b0ff' },
   drake: { name: '비룡',    price: 100000, lv: 60, speed: 180, body: '#c8402a', mane: '#ffd84a', wings: true },
+  wolf:  { name: '은늑대',  price: 6000,   lv: 20, speed: 140, body: '#8a92a8', mane: '#e8f0ff', ears: true, fang: true },
+  tiger: { name: '백호',    price: 40000,  lv: 45, speed: 165, body: '#f4f4f4', mane: '#6ad8ff', ears: true, stripes: '#2a2a3a' },
+  unicorn: { name: '유니콘', price: 180000, lv: 70, speed: 190, body: '#ffffff', mane: '#ff8ae0', horn: '#ffd84a', sparkle: '#ffd0f0' },
+  phoenix: { name: '불사조', price: 500000, lv: 85, speed: 210, body: '#ff7a2a', mane: '#ffe04a', wings: true, sparkle: '#ffb02a', horn: '#ffe04a' },
 };
 function drawMount(id, x, y, face, moving) {
   const m = MOUNTS[id]; if (!m) return;
@@ -61,6 +91,11 @@ function drawMount(id, x, y, face, moving) {
   R(-11, -9, 21, 9, OUT); R(-10, -8, 19, 7, m.body);
   R(5, -17, 8, 12, OUT); R(6, -16, 6, 10, m.body); R(10, -16, 6, 6, OUT); R(10, -15, 5, 4, m.body); R(12, -14, 1, 1, OUT);
   R(4, -17, 3, 9, m.mane); R(-14, -8, 4, 7, m.mane);
+  if (m.ears) { R(6, -19, 3, 4, OUT); R(7, -18, 1, 3, m.body); R(10, -19, 3, 4, OUT); R(11, -18, 1, 3, m.body); }
+  if (m.fang) R(14, -12, 1, 2, '#ffffff');
+  if (m.horn) { R(9, -20, 3, 5, OUT); R(10, -23, 2, 6, m.horn); R(12, -25, 1, 3, '#ffffff'); }
+  if (m.stripes) for (const dx of [-7, -3, 1]) { R(dx, -8, 2, 4, m.stripes); R(dx + 1, -4, 1, 2, m.stripes); }
+  if (m.sparkle && Math.random() < .3) parts.push({ x: x - f * rand(6, 14), y: y - rand(0, 12), vx: -f * 15, vy: -14, life: .5, col: m.sparkle, s: Math.random() < .5 ? 2 : 1 });
   for (const [i, lx] of [-9, -5, 3, 7].entries()) { const h = 6 - ((i + step) % 2 ? 2 : 0) * (moving ? 1 : 0); R(lx, -1, 3, h, OUT); R(lx + 1, -1, 1, h - 1, m.body); }
 }
 function toggleMount() {
@@ -289,10 +324,7 @@ function featureEntities(ents, vis) {
     if (playing && Math.hypot(n.x - me.x, n.y - me.y) < 20) labels.push({ x: n.x, y: n.y - 16, text: n.kind === 'ore' ? '[E] 광석 캐기' : '[E] 약초 뜯기', col: '#ffffff', small: true });
   }]);
   if (tower) for (const m of tower.mons) if (!m.dead) ents.push([m.ry, () => drawMon(m)]);
-  if (playing && me.pet) ents.push([follower.y, () => {
-    const b = Math.abs(Math.sin(now * 6)) * 2; shadow(follower.x, follower.y, 4);
-    ctx.drawImage(petSpr(me.pet)[follower.face < 0 ? 1 : 0], Math.round(follower.x - 6), Math.round(follower.y - 11 - b), 12, 12);
-  }]);
+  if (playing && me.pet) ents.push([follower.y, () => drawPet(me.pet, me.petLv[me.pet], follower.x, follower.y, follower.face)]);
   if (playing) for (const who of [me, ...NET.others.values()]) if (who.emoteT > 0) labels.push({ x: who === me ? me.x : who.rx, y: (who === me ? me.y : who.ry) - 36 - Math.sin(now * 5) * 2, text: `{${who.emote}} `, col: '#ffffff' });
 }
 function drawFishing() {
@@ -346,7 +378,7 @@ Object.assign(WINDOWS, {
     btn('알 부화하기', () => { if (countItem('egg')) { removeItem('egg'); hatch(); changed(); } }, 'green', !countItem('egg')),
     el('p', { textContent: '알은 상점에서 사거나 제작해요. 펫은 따라다니며 물건을 가져오고 능력치를 올려 줘요. 같은 펫이 또 나오면 레벨이 올라요.' }),
     Object.entries(PETS).map(([id, p]) => { const lv = me.petLv[id] || 0;
-      return row(el('img', { src: petSpr(id)[0].toDataURL(), className: lv ? '' : 'unknown' }), info(lv ? `${p.name} Lv.${lv}` : '???', Object.entries(p.bonus).map(([k, v]) => `${STAT_NAMES[k]} +${v * (lv || 1)}`).join(' · '), lv ? '#ffd84a' : '#8a82a0'),
+      return row(el('img', { src: petSpr(id, lv || 1)[0].toDataURL(), className: lv ? '' : 'unknown' }), info(lv ? `${petName(id, lv)} Lv.${lv}` : '???', Object.entries(p.bonus).map(([k, v]) => `${STAT_NAMES[k]} +${petStat(v, lv || 1)}`).join(' · ') + (lv && petStage(lv) < 2 ? ` · Lv.${petStage(lv) ? 10 : 5} 에 진화` : ''), lv ? '#ffd84a' : '#8a82a0'),
         lv ? btn(me.pet === id ? '함께 하는 중' : '데려가기', () => { me.pet = me.pet === id ? null : id; changed(); }, me.pet === id ? 'green' : '') : null); }),
     el('h3', { textContent: '탈것 (V 키로 타고 내리기)' }),
     Object.entries(MOUNTS).map(([id, m]) => { const own = me.mounts.includes(id);
