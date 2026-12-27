@@ -838,7 +838,7 @@ function render() {
       if (n.id === 'master' && me.adv < 10 && me.lvl >= ADV_LEVELS[me.adv] && (me.adv || me.tut >= TUTORIAL.length)) mark = ' {excl}';
       if (n.id === 'daily' && me.attend.last !== today()) mark = ' {gift}';
     }
-    labels.push({ x: n.x, y: n.y - 18, text: n.name + mark, col: '#ffe066' });
+    if (!n.secret || (playing && Math.hypot(n.x - me.x, n.y - me.y) < 70)) labels.push({ x: n.x, y: n.y - 18, text: n.name + mark, col: n.secret ? '#c8a0ff' : '#ffe066' });   // 숨은 스승의 이름은 가까이 가야 보임
   }]);
   const nameLabel = (o, x, y, col, hp) => {
     labels.push({ x, y: y - 18, text: `Lv.${o.lvl} ${o.name}`, col, hp });

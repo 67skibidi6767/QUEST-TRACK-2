@@ -262,6 +262,17 @@
     { id: 'keeper',  name: '별빛 창고지기', ...P(629, 148) },
     { id: 'captain', name: '별바다 선장', ...P(620, 158) },
     { id: 'master',  name: '별의 전직관', ...P(624, 148) },
+    // 숨은 스승: 지도에 표시되지 않음
+    { id: 'h_time', name: '멈춘 회중시계 노인', secret: 'time', ...P(155, 102) },
+    { id: 'h_beast', name: '늑대와 사는 사람', secret: 'beast', ...P(5, 79) },
+    { id: 'h_reaper', name: '검은 두건의 묘지기', secret: 'reaper', ...P(67, 70) },
+    { id: 'h_blood', name: '붉은 눈의 떠돌이', secret: 'blood', ...P(66, 108) },
+    { id: 'h_void', name: '물가의 그림자', secret: 'void', ...P(225, 96) },
+    { id: 'h_star', name: '별을 세는 사람', secret: 'star', ...P(100, 11) },
+    { id: 'h_dragon', name: '비늘 갑옷의 노병', secret: 'dragon', ...P(202, 135) },
+    { id: 'h_mecha', name: '괴짜 발명가', secret: 'mecha', ...P(136, 142) },
+    { id: 'h_sakura', name: '꽃그늘의 검객', secret: 'sakura', ...P(428, 102) },
+    { id: 'h_thunder', name: '벼락 맞은 도사', secret: 'thunder', ...P(141, 76) },
   ];
   const SPAWN = { x: 120 * TILE + 8, y: 92 * TILE };
   const SPAWN2 = { x: 620 * TILE + 8, y: 150 * TILE };
@@ -399,6 +410,7 @@
     for (const s of SPAWNERS) clear(s[1], s[2], MONSTERS[s[0]].boss ? 6 : 3);
     for (const w of WAYPOINTS) if (w.id !== 'grass' && w.id !== 'harbor' && w.id !== 'haven') clear(w.x, w.y, 3);
     for (const p of PORTALS) clear(p.x, p.y, 3);
+    for (const n of NPCS) if (n.secret) clear(Math.floor(n.x / TILE), Math.floor(n.y / TILE), 2);
     World.ground = ground;
     return m;
   }

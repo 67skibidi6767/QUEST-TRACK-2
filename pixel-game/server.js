@@ -217,7 +217,7 @@ const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) 
   } });
 
 // ---------- 웹페이지 보내기 (정해진 파일만) ----------
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/ride.js': 'ride.js', '/motion.js': 'motion.js', '/awaken.js': 'awaken.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/ride.js': 'ride.js', '/motion.js': 'motion.js', '/awaken.js': 'awaken.js', '/hidden.js': 'hidden.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const countJoined = ch => { let n = 0; for (const p of ch.players.values()) if (p.joined) n++; return n; };
 

@@ -4,7 +4,7 @@
 // ---------- 예전 히든직업 저장 데이터 되돌리기 (골드·비급서·스킬 포인트를 돌려줌) ----------
 const OLD_HIDDEN = ['dragon', 'reaper', 'thunder', 'time', 'blood', 'star', 'mecha', 'sakura', 'void', 'beast'];
 function dropHidden(s) {
-  if (!s || !OLD_HIDDEN.includes(s.job)) return s;
+  if (!s || !s.base || !OLD_HIDDEN.includes(s.job)) return s;   // 지금의 숨은 직업은 base 가 비어 있음
   const advs = Math.max(0, s.adv - 5);
   let gold = [200000, 400000, 800000, 1500000, 3000000].slice(0, advs).reduce((a, b) => a + b, 0), books = 0, sp = 0;
   for (const id in s.skills) {
@@ -22,16 +22,17 @@ function dropHidden(s) {
 }
 
 // ---------- 전직 퀘스트 ----------
-const advDone = () => { const q = me.advQ && ADV_QUESTS[me.advQ.step]; return !!q && me.advQ.kill >= q.kill && me.advQ.elite >= q.elite && me.advQ.boss >= q.boss; };
+const advQuest = () => me.advQ.hid ? HIDDEN_QUEST : ADV_QUESTS[me.advQ.step];
+const advDone = () => { const q = me.advQ && advQuest(); return !!q && me.advQ.kill >= q.kill && me.advQ.elite >= q.elite && me.advQ.boss >= q.boss; };
 function advKill(mon, elite) {
   if (!me.advQ) return;
-  const q = ADV_QUESTS[me.advQ.step], was = advDone();
+  const q = advQuest(), was = advDone();
   if (mon.boss) { if (mon.lv >= q.lv - 10 && me.advQ.boss < q.boss) me.advQ.boss++; }
   if (mon.lv >= q.lv) {
     if (me.advQ.kill < q.kill) me.advQ.kill++;
     if (elite && me.advQ.elite < q.elite) me.advQ.elite++;
   }
-  if (!was && advDone()) { banner('시험 통과!', `${q.name} — 전직관에게 가자`); SFX.play('quest'); }
+  if (!was && advDone()) { banner('시험 통과!', `${q.name} — ${me.advQ.hid ? '스승에게' : '전직관에게'} 가자`); SFX.play('quest'); }
 }
 
 function advance(job) {
@@ -60,7 +61,7 @@ function masterWin() {
   const next = me.job === 'novice' ? '직업 선택' : `${jobName(me.job, me.adv)} → ${jobName(me.job, me.adv + 1)} (${ADV_LABEL[step]})`;
   const tasks = [q.kill && `Lv.${q.lv} 이상 몬스터 ${q.kill}마리`, q.elite && `정예 ${q.elite}마리`, q.boss && `보스 ${q.boss}마리`, q.relic && `보스의 증표 ${q.relic}개 내기`, cost && `${fmt(cost)} G`].filter(Boolean);
   const head = [title, el('h3', { textContent: next }), el('p', { textContent: awake ? '각성하면 날개와 마법진이 생기고, 능력치가 크게 오르며, 새 각성기를 배울 수 있어.' : '전직하면 공격력과 HP가 오르고 스킬 포인트 +2, 새 스킬을 배울 수 있어.' })];
-  if (!me.advQ || me.advQ.step !== step) return [...head,
+  if (!me.advQ || me.advQ.step !== step || me.advQ.hid) return [...head,
     el('p', { textContent: `${q.name}: ${tasks.join(' · ')}` }),
     btn(me.lvl < need ? `Lv.${need} 부터 (지금 ${me.lvl})` : '시험 받기', () => { me.advQ = { step, kill: 0, elite: 0, boss: 0 }; me.track = 'adv'; SFX.play('quest'); sys(`{scroll} ${q.name} 시작!`); changed(); }, 'green', me.lvl < need)];
   const line = (have, n, label) => n ? el('p', { textContent: `${have >= n ? '{check}' : '·'} ${label} ${Math.min(have, n)}/${n}` }) : null;
@@ -72,6 +73,21 @@ function masterWin() {
     JOB_IDS.map(j => { const c = CLASSES[j], img = el('img', { src: getChar(j)[0][0].toDataURL() });
       return row(img, info(`${c.name} — ${c.desc}`, c.tiers.join(' → '), c.col), btn('선택', () => ask(`${c.name}(으)로 정할까?`, () => advance(j)), '', !ready)); })];
   return [...body, btn(ADV_LABEL[step], () => advance(me.job), 'green', !ready)];
+}
+
+// ---------- 숨은 스승 창 ----------
+function secretWin() {
+  const npc = me.talkNpc, job = npc && npc.secret, c = CLASSES[job];
+  if (!c) return ['{spark} ???', el('p', { textContent: '......' })];
+  const title = '{star} ' + npc.name;
+  if (me.job !== 'novice') return [title, el('p', { textContent: me.job === job ? '잘 지내느냐, 제자야.' : '......너는 이미 다른 길을 걷고 있구나. 아직 아무 길도 고르지 않은 자만 받는다.' })];
+  if (me.lvl < ADV_LEVELS[0]) return [title, el('p', { textContent: `아직 어리구나. Lv.${ADV_LEVELS[0]} 가 되면 다시 오너라. (지금 Lv.${me.lvl})` })];
+  const q = HIDDEN_QUEST, head = [title, el('p', { textContent: `여기까지 찾아오다니. 나는 ${c.name}의 길을 가르친다. ${c.desc}.` }), el('h3', { textContent: c.tiers.join(' → ') })];
+  if (!me.advQ || me.advQ.hid !== job) return [...head,
+    el('p', { textContent: `시험: 몬스터 ${q.kill}마리, 정예 ${q.elite}마리` }),
+    btn('시험 받기', () => { me.advQ = { step: 0, hid: job, kill: 0, elite: 0, boss: 0 }; me.track = 'adv'; SFX.play('quest'); sys(`{scroll} ${q.name} 시작!`); changed(); }, 'green')];
+  return [...head, el('p', { textContent: `몬스터 ${me.advQ.kill}/${q.kill} · 정예 ${me.advQ.elite}/${q.elite}` }),
+    btn(`${c.name} 되기`, () => ask(`숨은 직업 ${c.name}(으)로 정할까? 한 번 고르면 바꿀 수 없어.`, () => advance(job)), 'green', !advDone())];
 }
 
 // ---------- 각성 외형과 연출 ----------

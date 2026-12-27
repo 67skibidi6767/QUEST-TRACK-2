@@ -105,6 +105,8 @@
   const SCYTHE = ['....OOOOOOO.....', '..OOWWWWWWWOO...', '.OWLLLLLLLLLWOO.', 'OWLLOOOOOOLLLBO.', 'OLOO.....OOAOBO.', 'OO........OBOOO.', '.........OBO....', '........OBO.....', '.......OAO......', '......OBO.......', '.....OBO........', '....OBO.........', '...OBO..........', '..OAO...........', '..OO............', '................'];
   const LEG = { dragon: ['warrior', ['#ff6a2a', '#ffe04a']], reaper: ['warrior', ['#9a4aff', '#e8d0ff'], SCYTHE], thunder: ['ice', ['#ffe83a', '#ffffff']], time: ['summon', ['#4ad8d8', '#ffffff']],
     blood: ['warrior', ['#ff2a4a', '#ffb0c0']], star: ['archer', ['#7ab8ff', '#ffffff']], mecha: ['gunner', ['#4affd0', '#ffffff']], sakura: ['rogue', ['#ff8ac8', '#ffffff']], void: ['fire', ['#8a3aff', '#ff3a8a']], beast: ['monk', ['#8ac83a', '#f0ffd0']] };
+  // 숨은 스승의 겉모습 (NPC_LOOK 은 art.js 에 있어서 여기서 넣는다)
+  for (const id of HIDDEN_IDS) NPC_LOOK['h_' + id] = CLASSES[id].look;
   for (const id of HIDDEN_IDS) MOTION.register(id, GLYPHS[id], LEG[id][0], LEG[id][1], LEG[id][2]);
 
   // ---------- 기본 공격 모션 ----------

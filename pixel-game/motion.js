@@ -251,5 +251,8 @@ const MOTION = (function () {
     } else if (plus >= 7 && Math.floor(now * 4) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + 3), Math.round(y - 6), 1, 3); ctx.fillRect(Math.round(x + 2), Math.round(y - 5), 3, 1); }
   }
 
-  return { weapon, weaponGlow, add, draw, shake, offset, hit, ultimate, drawCutin, update, gearBack, gearFront, pet, projHead };
+  // 숨은 직업의 무늬와 전설 무기를 등록 (hidden.js)
+  function register(job, glyph, shape, cols, rows) { GLYPH[job] = glyph; LEGEND[job] = rows || LEGEND[shape]; LEGEND_COL[job] = cols; }
+
+  return { register, weapon, weaponGlow, add, draw, shake, offset, hit, ultimate, drawCutin, update, gearBack, gearFront, pet, projHead };
 })();

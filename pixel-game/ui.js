@@ -321,6 +321,7 @@ const WINDOWS = {
   },
 
   master: () => masterWin(),
+  secret: () => secretWin(),
 
   harbor: () => {
     const list = NET.channels;
@@ -356,6 +357,7 @@ function talkTo(npc) {
   else if (npc.id === 'keeper') openWin('storage');
   else if (npc.id === 'daily') openWin('daily');
   else if (npc.id === 'master') openWin('master');
+  else if (npc.secret) openWin('secret');
   else if (npc.id === 'captain') { NET.channels = null; openWin('harbor'); fetchChannels().then(l => { NET.channels = l; refreshWins(); }); }
   else if (npc.id === 'healer') { const st = stats(); me.hp = st.maxhp; me.mp = st.maxmp; ring(me.x, me.y - 8, 24, '#ff9ad0', .5); ask('치료사: 반짝반짝~ 다 나았단다!', null); }
   else if (npc.id === 'chief') {

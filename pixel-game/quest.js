@@ -10,10 +10,10 @@ function questList() {
     out.push({ id: 'job', icon: 'spark', title: '직업 고르기', text: me.lvl >= 5 ? '전직관에게 가자' : 'Lv.5 까지 키우자', have: Math.min(5, me.lvl), need: 5, count: `Lv.${me.lvl}/5` });
   }
   if (me.advQ) {
-    const q = ADV_QUESTS[me.advQ.step], done = advDone();
+    const q = advQuest(), done = advDone();
     const left = [['kill', `Lv.${q.lv}+ 사냥`], ['elite', '정예'], ['boss', '보스']].filter(([k]) => q[k]).map(([k, t]) => `${t} ${me.advQ[k]}/${q[k]}`).join(' · ');
     const have = ['kill', 'elite', 'boss'].reduce((n, k) => n + me.advQ[k], 0), need = q.kill + q.elite + q.boss;
-    out.push({ id: 'adv', icon: 'spark', title: q.name, text: done ? '전직관에게 가자' : left, have, need, count: '' });
+    out.push({ id: 'adv', icon: 'spark', title: q.name, text: done ? (me.advQ.hid ? '숨은 스승에게 돌아가자' : '전직관에게 가자') : left, have, need, count: '' });
   }
   if (me.tut >= TUTORIAL.length) {
     const q = MAIN_QUESTS[me.mq];
@@ -49,8 +49,8 @@ function questTarget(q) {
     return ev === 'dummy' ? npcTarget('dummy') : ev === 'talk_chief' ? npcTarget('chief') : ev === 'kill_slime' ? monTarget(m => m.type === 'slime') : null;
   }
   if (q.id === 'adv') {
-    const a = ADV_QUESTS[me.advQ.step];
-    if (advDone()) return npcTarget('master');
+    const a = advQuest();
+    if (advDone()) return npcTarget(me.advQ.hid ? 'h_' + me.advQ.hid : 'master');
     if (me.advQ.kill < a.kill) return monTarget(m => !MONS[m.type].boss && MONS[m.type].lv >= a.lv) || monTarget(m => MONS[m.type].lv >= a.lv);
     if (me.advQ.elite < a.elite) return monTarget(m => m.elite && MONS[m.type].lv >= a.lv && !m.dead, '정예 몬스터') || monTarget(m => !MONS[m.type].boss && MONS[m.type].lv >= a.lv);
     return monTarget(m => MONS[m.type].boss && MONS[m.type].lv >= a.lv - 10, '보스');

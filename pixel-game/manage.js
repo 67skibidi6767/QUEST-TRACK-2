@@ -49,7 +49,7 @@ function admApply(op, a) {
   else if (op === 'resetstat') { for (const k in me.stats) me.stats[k] = 5; me.pt = (me.lvl - 1) * STAT_PER_LEVEL; done = '스탯 초기화'; }
   else if (op === 'adv') {   // 직업과 전직·각성 단계 바꾸기
     const adv = clampV(0, 10);
-    if (adv && !JOB_IDS.includes(a.job)) return;
+    if (adv && !ALL_JOBS.includes(a.job)) return;
     const job = adv ? a.job : 'novice';
     if (job !== me.job) { for (const id in me.skills) if (SKILLS[id] && SKILLS[id].job !== job) { me.sp += me.skills[id]; delete me.skills[id]; } me.bar = me.bar.map(id => id && me.skills[id] ? id : null); }
     me.job = job; me.adv = adv; me.advQ = null; pets = []; done = `직업 ${jobName(job, adv)}`;
@@ -153,7 +153,7 @@ WINDOWS.admin = () => {
     num_('레벨 정하기', 'lvl', 'level', '1~200'), num_('골드 정하기', 'gold', 'gold', '골드'),
     num_('스탯 포인트 주기', 'pt', 'pt', '포인트'), num_('스킬 포인트 주기', 'sp', 'sp', '포인트'), num_('능력치 전부', 'stat', 'stats', '힘·민첩·지능·체력·행운'),
     el('h3', { textContent: '직업 · 전직 · 각성' }),
-    row(select('job', JOB_IDS.map(j => [j, CLASSES[j].name])), select('adv', [['0', '모험가'], ...ADV_LABEL.map((t, i) => [String(i + 1), i ? t : '1차 직업'])]),
+    row(select('job', ALL_JOBS.map(j => [j, CLASSES[j].name + (CLASSES[j].hidden ? ' (숨은 직업)' : '')])), select('adv', [['0', '모험가'], ...ADV_LABEL.map((t, i) => [String(i + 1), i ? t : '1차 직업'])]),
       btn('바꾸기', () => edit('adv', { job: form.job, v: +form.adv }), 'green')),
     el('h3', { textContent: '바로 하기' }),
     acts([['전부 회복', 'heal'], ['퀘스트 완료', 'quest'], ['스킬 모두 최대', 'skills'], ['스탯 초기화', 'resetstat', 'gray']]),
