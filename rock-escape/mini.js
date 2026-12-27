@@ -46,6 +46,30 @@ function stepClimb(S,i){const o=S.o;if(i.x||i.y||i.jump)S.run=true;if(S.run&&!S.
  if(o.ground&&!was&&vy<-9)S.ev.push(['land',-vy]);S.top=Math.max(S.top,o.y-K.y-R);
  const dx=o.x-K.x,dz=o.z+K.s,q=Math.hypot(dx,dz);if(q>34){o.x=K.x+dx/q*34;o.z=-K.s+dz/q*34}
  const c=S.cp>=0?S.pl[S.cp]:null;if(c&&o.y<c.y-7&&!S.over){S.falls++;o.x=c.x;o.y=c.y+2;o.z=c.z;o.vx=o.vy=o.vz=0;S.ev.push(['back'])}}
-const make=k=>({bowl,fly,climb})[k](),step=(S,i)=>{({bowl:stepBowl,fly:stepFly,climb:stepClimb})[S.kind](S,i);return S};
-Object.assign(X,{make,step,B,F,K,RING});
+/* ---- 올라가기 : 호수에서 산꼭대기까지 다시 굴러 올라간다. 위에서 바위가 굴러온다 ---- */
+const HI={s:L-60,top:14,gap:500},cel=(a,k)=>{const c=[];for(const t of a){const i=Math.floor((t.s+40)/k);(c[i]=c[i]||[]).push(t)}return s=>{const i=Math.floor((s+40)/k);return[...(c[i-1]||[]),...(c[i]||[]),...(c[i+1]||[])]}},nearT=cel(P.things,10),nearC=cel(P.coins,10);
+const hill=()=>{const x=center(HI.s);return{kind:'hill',t:0,run:false,over:null,ev:[],fl:0,rk:[],next:1,hits:0,safe:0,sd:Math.random()*2147483646|0||7,wall:-9,o:ball(x,height(x,-HI.s)+R,-HI.s)}};
+function stepHill(S,i){const o=S.o,r=()=>(S.sd=S.sd*16807%2147483647)/2147483647;if(S.over)i={x:0,y:0};if(i.x||i.y||i.jump)S.run=true;if(!S.run)return;if(!S.over)S.t+=DT;o.t+=DT;S.safe-=DT;
+ const l=Math.hypot(i.x,i.y),on=l>0,g=o.ground,ix=on?i.x/l:0,iz=on?i.y/l:0,ac=g?21:8;o.vx+=ix*ac*DT;o.vz+=iz*ac*DT;const h=Math.hypot(o.vx,o.vz);
+ if(on&&g){const p=o.vx*-iz+o.vz*ix,q=p*Math.min(1,2.6*DT);o.vx-=-iz*q;o.vz-=ix*q}{const dr=1-(.0105*h+(on?0:.35))*DT;o.vx*=dr;o.vz*=dr}
+ o.buf=i.jump?.14:Math.max(0,o.buf-DT);if(o.buf>0&&o.air<.11&&!S.over){o.vy=Math.max(0,o.vy)*.5+9.5;o.buf=0;o.air=1;S.ev.push(['jump'])}
+ o.vy-=23*DT;o.x+=o.vx*DT;o.y+=o.vy*DT;o.z+=o.vz*DT;o.air+=DT;o.ground=false;const y=height(o.x,o.z)+R;
+ if(o.y<=y+.02){const n=P.normal(o.x,o.z),v=o.vx*n[0]+o.vy*n[1]+o.vz*n[2];if(v<0){if(v<-9)S.ev.push(['land',-v]);o.vx-=n[0]*v;o.vy-=n[1]*v;o.vz-=n[2]*v}o.y=Math.max(o.y,y);o.ground=true;o.air=0}else if(g&&o.y<y+.4&&o.vy<5){o.y=y;o.ground=true;o.air=0}
+ P.spin(o,o.vz/R,-o.vx/R,DT);const s=-o.z;
+ for(const t of nearT(s)){if(o.broken[t.id])continue;const dx=o.x-t.x,dz=o.z-t.z,up=o.y-R-t.y;
+  if(t.type=='ramp'){if(Math.abs(dx)<t.r+.3&&Math.abs(dz)<2&&o.ground){o.vy=11;o.air=1;o.ground=false;S.ev.push(['bounce'])}}
+  else if(t.type=='boost'){if(o.vz>1&&Math.abs(dx)<t.r+.5&&Math.abs(dz)<2.5&&up<1.2&&!(o.bst>o.t-.6)){const k=1+13/Math.max(18,h);o.vx*=k;o.vz*=k;o.bst=o.t;S.ev.push(['boost'])}}
+  else if(t.type=='mud'){if(Math.hypot(dx,dz)<t.r&&o.ground){o.vx*=1-1.3*DT;o.vz*=1-1.3*DT}}
+  else if(t.type=='fence'){if(Math.abs(dx)<t.r+R*.6&&Math.abs(dz)<.5+R*.5&&up<1.15){o.broken[t.id]=o.t;o.vx*=.7;o.vz*=.7;S.ev.push(['fence',t])}}
+  else{const rr=t.r*(t.type=='tree'?1:t.k)+R,d=Math.hypot(dx,dz),top=t.type=='tree'?9:t.type=='boulder'?1.5*t.k:.9;if(d<rr&&up<top){const nx=dx/(d||1),nz=dz/(d||1),v=o.vx*nx+o.vz*nz;o.x=t.x+nx*rr;o.z=t.z+nz*rr;if(v<0){o.vx-=nx*v*1.3;o.vz-=nz*v*1.3;if(v<-5)S.ev.push(['hit',t,-v])}}}}
+ {const c=center(-o.z),d=o.x-c,m=P.EDGE-R;if(Math.abs(d)>m){o.x=c+Math.sign(d)*m;if(o.vx*d>0)o.vx*=-.2}}
+ for(const c of nearC(s))if(!o.got[c.id]&&Math.abs(c.x-o.x)<1.8&&Math.abs(c.z-o.z)<1.7&&Math.abs(c.y-o.y)<2.4){o.got[c.id]=o.t||.001;o.coin++;S.ev.push(['coin',c])}
+ // 굴러 내려오는 바위 : 위로 갈수록 많고 빨라진다
+ const pr=clamp(1-s/L,0,1);if((S.next-=DT)<=0&&!S.over){S.next=(2.1-pr*1.05)*(.7+r()*.6);const a=s-150;if(a>40)S.rk.push({s:a,d:(r()-.5)*(r()<.3?33:17),v:11+pr*11+r()*5,r:1+r()*(.7+pr*.6),a:0})}
+ for(const k of S.rk){k.s+=k.v*DT;k.a-=k.v/k.r*DT;k.x=center(k.s)+k.d;k.z=-k.s;k.y=height(k.x,k.z)+k.r*.9;if(S.safe<=0&&!S.over&&Math.hypot(k.x-o.x,k.y-o.y,k.z-o.z)<k.r+R-.15){k.dead=true;S.safe=1.1;S.hits++;o.vz=-(5+k.v*.3);o.vx=(o.x-k.x)*3;o.vy=6;o.ground=false;S.ev.push(['bonk',k])}}S.rk=S.rk.filter(k=>!k.dead&&k.s<s+30);
+ // 깃발 : 지나온 깃발 아래로는 밀려 내려가지 않는다
+ const nf=HI.s-HI.gap*(S.fl+1);if(s<nf&&nf>200){S.fl++;S.ev.push(['flag',{x:o.x,y:o.y,z:o.z}])}const low=HI.s-HI.gap*S.fl+(S.fl?3:12);if(-o.z>low){o.z=-low;if(o.vz<0)o.vz=0}
+ if(s<HI.top&&!S.over){S.over={score:S.t};S.ev.push(['goal',{x:o.x,y:o.y,z:o.z}]);S.ev.push(['over'])}}
+const make=k=>({bowl,fly,climb,hill})[k](),step=(S,i)=>{({bowl:stepBowl,fly:stepFly,climb:stepClimb,hill:stepHill})[S.kind](S,i);return S};
+Object.assign(X,{make,step,B,F,K,HI,RING});
 })(typeof window!='undefined'?window.MG={}:module.exports,typeof window!='undefined'?window.P:require('./world.js'));
