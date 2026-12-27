@@ -42,7 +42,7 @@ function hunt(o,m,solo){const s=-o.z;const K=KIND[m.type];if(m.wait>0){m.wait-=D
   if(m.dive>0){m.dive-=DT;want=Math.max(22,-o.vz+8);if(m.dive<=0){m.cool=K.cool;m.v=12;o.ev.push(['miss',m])}}
   else if(gap>0&&gap<K.reach&&m.cool<=0&&o.t-o.lastDive>.9){m.dive=K.time;o.lastDive=o.t;o.ev.push(['dive',m])}else if(m.cool>K.cool-1.2&&o.t>4)want=Math.min(want,K.slow);
   m.v+=clamp(want-m.v,-45*DT,(m.dive>0?80:K.acc)*DT);m.z-=m.v*DT;const c=center(-m.z),tx=(gap>14?c+(o.x-center(s))*.6:o.x)+(m.dive>0?0:m.off*clamp((gap-3)/8,.25,1));m.x+=clamp((tx-m.x)*3,-24,24)*DT;m.x=clamp(m.x,c-EDGE+1,c+EDGE-1);m.run+=clamp(m.v,-14,15)*DT;
-  if(solo&&o.mode=='run'&&Math.hypot(m.x-o.x,m.z-o.z)<1.75&&o.y-height(m.x,m.z)<(m.type=='dog'?2.4:2.6)){if(o.shield>0){o.shield--;o.lastDive=o.t+1;for(const h of o.hs){h.z=Math.max(h.z,o.z+34);h.v=8;h.dive=0;h.cool=2}o.vz-=12;o.ev.push(['shield'])}else{o.mode='caught';o.by=m;o.ev.push(['caught',m])}}}}
+  if(solo&&!o.god&&o.mode=='run'&&Math.hypot(m.x-o.x,m.z-o.z)<1.75&&o.y-height(m.x,m.z)<(m.type=='dog'?2.4:2.6)){if(o.shield>0){o.shield--;o.lastDive=o.t+1;for(const h of o.hs){h.z=Math.max(h.z,o.z+34);h.v=8;h.dive=0;h.cool=2}o.vz-=12;o.ev.push(['shield'])}else{o.mode='caught';o.by=m;o.ev.push(['caught',m])}}}}
 function step(o,dir,jump){o.t+=DT;
  if(o.mode=='cart'){o.t=0;if(jump&&++o.wiggle>=6){o.mode='run';o.vz=-9;o.vy=6.5;o.ev.push(['escape'])}else if(jump)o.ev.push(['wiggle']);return o}
  if(o.mode!='run')return o;
@@ -58,7 +58,7 @@ function step(o,dir,jump){o.t+=DT;
  else if(was&&o.y<y+.45&&o.vy<4){o.y=y;o.ground=true;o.air=0}
  if(-o.z>L-110)o.vx+=(-o.x*1.6-o.vx*1.1)*DT; // 마지막은 호수 쪽으로 모이는 골짜기
  spin(o,o.vz/R,-o.vx/R,DT);
- const s=-o.z,c=Math.floor((s+40)/10);for(let i=c-1;i<=c+1;i++)for(const t of cells[i]||[]){if(o.broken[t.id])continue;const dx=o.x-t.x,dz=o.z-t.z,up=o.y-R-t.y;
+ const s=-o.z,c=Math.floor((s+40)/10);for(let i=c-1;i<=c+1;i++)for(const t of cells[i]||[]){if(o.broken[t.id]||o.god&&t.type!='ramp'&&t.type!='boost')continue;const dx=o.x-t.x,dz=o.z-t.z,up=o.y-R-t.y;
   if(t.type=='ramp'){if(Math.abs(dx)<t.r+.3&&Math.abs(dz)<2&&o.ground){o.vy=11.5;o.vz-=4;o.air=1;o.ground=false;o.ev.push(['ramp'])}}
   else if(t.type=='boost'){if(Math.abs(dx)<t.r+.4&&Math.abs(dz)<2.4&&up<1.2&&!(o.bst>o.t-.5)){const k=1+(Math.min(1.6,1+17/Math.max(20,h))-1)*(1+U.boost*.2);o.vx*=k;o.vz*=k;o.bst=o.t;o.ev.push(['boost'])}}
   else if(t.type=='mud'){if(Math.hypot(dx,dz)<t.r&&o.ground){o.vx*=1-1.5*DT;o.vz*=1-1.5*DT;if(!o.mud||o.t-o.mud>.6)o.ev.push(['mud']);o.mud=o.t}}
