@@ -227,6 +227,7 @@ function duelHurt(dmg) {
   if (!duel || me.dead) return;
   const max = stats().maxhp;   // 한 대에 최대 HP의 4~12% (너무 빨리도, 안 끝나지도 않게)
   const real = Math.max(1, Math.round(Math.min(max * .12, Math.max(max * .04, dmg * .6 * 100 / (100 + stats().def)))));
+  if (me.god) return;
   me.hp -= real; me.hurtT = .3; me.combatT = 4; floatText(me.x, me.y - 24, '-' + fmt(real), '#ff5a6a'); SFX.play('hurt');
   if (me.hp <= 0) { me.hp = 1; NET.send({ t: 'duel_lose' }); }
 }

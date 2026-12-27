@@ -30,9 +30,9 @@ addEventListener('resize', resize); resize();
 // 캐릭터 · 저장 · 능력치
 // =====================================================================
 const saveKey = n => 'pxrpg2:' + n;
-const loadSave = name => { try { return JSON.parse(localStorage.getItem(saveKey(name))); } catch { return null; } };
+const loadSave = name => { try { return dropHidden(JSON.parse(localStorage.getItem(saveKey(name)))); } catch { return null; } };
 function newChar(name) {
-  return { ver: 2, track: 'main', name, job: 'novice', base: '', adv: 0, lvl: 1, xp: 0, gold: 100, hp: 99999, mp: 99999,
+  return { ver: 2, track: 'main', name, job: 'novice', base: '', advQ: null, adv: 0, lvl: 1, xp: 0, gold: 100, hp: 99999, mp: 99999,
     stats: { str: 5, dex: 5, int: 5, vit: 5, luk: 5 }, sp: 0, pt: 0,
     inv: [{ id: 'potion', n: 10 }, { id: 'mana', n: 3 }], equip: { weapon: makeGear('weapon', 1, 0) }, storage: [],
     skills: {}, bar: [null, null, null, null, null, null],
@@ -58,8 +58,7 @@ function token() {
   if (!t) { t = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('pxrpg2token:' + me.name, t); }
   return t;
 }
-const jobName = (job, adv) => job === 'novice' ? '모험가' : CLASSES[job].tiers[Math.max(0, Math.min(4, adv - (CLASSES[job].hidden ? 6 : 1)))];
-const baseJob = () => me.base || me.job;   // 히든직업이 되기 전의 직업
+const jobName = (job, adv) => job === 'novice' || !CLASSES[job] ? '모험가' : adv > 5 ? AWAKEN[job].names[Math.min(4, adv - 6)] : CLASSES[job].tiers[Math.max(0, adv - 1)];
 
 function stats() {
   const c = CLASSES[me.job], L = me.lvl, st = { ...me.stats }, add = { atk: 0, def: 0, hp: 0, mp: 0 };
@@ -76,9 +75,9 @@ function stats() {
     ...st,
     maxhp: Math.round((100 + L * 18 + st.vit * 8 + add.hp) * c.hp * tierMul * set.hp),
     maxmp: Math.round((40 + L * 3 + st.int * 2 + add.mp) * c.mp),
-    atk: Math.round((8 + L * 2 + st[CLASSES[baseJob()].main] * 1.2 + st.str * .2 + add.atk) * tierMul * buff * set.atk),
+    atk: Math.round((8 + L * 2 + st[c.main] * 1.2 + st.str * .2 + add.atk) * tierMul * buff * set.atk),
     def: Math.round((st.vit * .5 + add.def) * buff * set.def),
-    crit: Math.min(.6, .05 + st.luk * .0015 + (baseJob() === 'rogue' ? .1 : 0)),
+    crit: Math.min(.6, .05 + st.luk * .0015 + (me.job === 'rogue' ? .1 : 0)),
     haste: Math.min(.35, st.dex * .0008),
   };
 }
@@ -127,11 +126,10 @@ function shoot(kind, x, y, ax, ay, mult, col, own = true) {
   if (own) NET.on && NET.send({ t: 'shot', k: 'proj', kind, x, y, vx: ax, vy: ay, col });
 }
 // 직업별 스킬 연출: 내 화면에 그리고 다른 사람에게도 알림
-let skJob = '';   // 지금 쓰는 스킬의 직업 (원래 스킬은 원래 연출로)
 function skfx(type, x, y, r, ax, ay) {
-  const job = skJob || me.job;
+  const job = me.job;
   MOTION.add(job, type, x, y, r, ax, ay);
-  if (NET.on) NET.send({ t: 'shot', k: 'sk', kind: type, job, x, y, vx: ax, vy: ay, r, col: CLASSES[job].col });
+  if (NET.on) NET.send({ t: 'shot', k: 'sk', kind: type, x, y, vx: ax, vy: ay, r, col: CLASSES[job].col });
 }
 function effect(k, x, y, r, col, extra) {
   drawEffect(k, x, y, r, col, extra);
@@ -166,8 +164,7 @@ function useSkill(i) {
   const id = me.bar[i], sk = id && SKILLS[id];
   if (!sk || me.dead) return;
   const lv = me.skills[id] || 0;
-  if (!lv || (sk.job !== me.job && sk.job !== me.base)) return;
-  skJob = sk.job;
+  if (!lv || sk.job !== me.job) return;
   if ((me.cds[id] || 0) > 0) return;
   if (me.mp < sk.mp) { floatText(me.x, me.y - 26, 'MP가 부족해!', '#8ab8ff'); return; }
   me.mp -= sk.mp; me.cds[id] = sk.cd;
@@ -177,11 +174,12 @@ function useSkill(i) {
   floatText(me.x, me.y - 34, sk.name + '!', col, 1.1);
   me.swingT = SWING; me.swingA = Math.atan2(ay, ax);
   SFX.play({ arc: 'swing', spin: 'spin', shot: CLASSES[me.job].basic === 'bullet' ? 'gun' : 'fire', multi: CLASSES[me.job].basic === 'bullet' ? 'gun' : 'arrow', target: 'bolt', dash: 'dash', rain: 'bolt', heal: 'heal', buff: 'buff', summon: 'summon', nova: 'nova' }[sk.type]);
-  if (sk.type === 'nova') MOTION.ultimate(sk.name);
+  if (sk.type === 'nova' || sk.tier >= 9) MOTION.ultimate(sk.name);
+  if (sk.tier > 5) skfx('awake' + (sk.tier - 5), x, y, 60 + sk.tier * 9, ax, ay);   // 각성기 연출
   switch (sk.type) {
     case 'arc': skfx('arc', x, y, 44 * big, ax, ay); hitArc(x, y, ax, ay, 44 * big, mult); break;
     case 'spin': skfx('spin', x, y, 50 * big, ax, ay); hitArea(x, y, 50 * big, mult); break;
-    case 'shot': skfx('shot', x, y, 20, ax, ay); shoot('big', x, y, ax, ay, mult, col); projs[projs.length - 1].job = sk.job; break;
+    case 'shot': skfx('shot', x, y, 20, ax, ay); shoot('big', x, y, ax, ay, mult, col); projs[projs.length - 1].job = me.job; break;
     case 'multi': {
       const n = 2 + Math.min(5, sk.tier + 1);
       skfx('multi', x, y, 20, ax, ay);
@@ -209,7 +207,7 @@ function useSkill(i) {
     }
     case 'buff': me.buffT = 12 + lv * 2; me.buffPow = 1.2 + .08 * rank + .03 * lv; skfx('buff', x, y, 30, ax, ay); sys(`{muscle} ${sk.name}: ${me.buffT}초 동안 강해져요!`); break;
     case 'summon': if (pets.length >= 3) pets.shift(); pets.push({ name: sk.name, x: x + rand(-16, 16), y: y + rand(-12, 12), life: 18 + lv * 2, cd: 0, mult, col, tier: sk.tier }); skfx('summon', x, y, 26, ax, ay); break;
-    case 'nova': skfx('nova', x, y, 200, ax, ay); hitArea(x, y, 210, mult); if (sk.job === 'cleric') healMe(st.maxhp); break;
+    case 'nova': skfx('nova', x, y, 200, ax, ay); hitArea(x, y, 210, mult); if (me.job === 'cleric') healMe(st.maxhp); break;
   }
 }
 function healMe(n) { if (me.dead) return; me.hp = Math.min(stats().maxhp, me.hp + n); floatText(me.x, me.y - 26, '+' + fmt(n), '#7fe088'); }
@@ -217,6 +215,7 @@ function healMe(n) { if (me.dead) return; me.hp = Math.min(stats().maxhp, me.hp 
 function takeHit(dmg) {
   if (!playing || me.dead) return;
   const real = Math.max(1, Math.round(dmg * 100 / (100 + stats().def)));
+  if (me.god) return;
   me.hp -= real; me.hurtT = .35; me.combatT = 4; SFX.play('hurt');
   floatText(me.x, me.y - 24, '-' + fmt(real), '#ff5a6a');
   if (me.hp <= 0) die();
@@ -262,6 +261,7 @@ function onKill(type, x, y, elite, share) {
     sys(`{crown} ${d.name} 처치!`);
   }
   if (type === 'slime') tutEvent('kill_slime');
+  advKill(d, elite);
   if (me.mqOn && me.mq < MAIN_QUESTS.length) {
     const q = MAIN_QUESTS[me.mq];
     if (q.mon === type && me.mqN < q.n && ++me.mqN >= q.n) sys(`{scroll} "${q.title}" 완료! 촌장에게 돌아가자.`);
@@ -504,7 +504,7 @@ function onNet(msg) {
   else if (msg.t === 'shot') {
     const from = NET.others.get(msg.id);
     if (msg.k === 'proj') { if (PROJ[msg.kind]) { shoot(msg.kind, msg.x, msg.y, msg.vx, msg.vy, 0, msg.col, false); if (msg.kind === 'big' && from) projs[projs.length - 1].job = from.job; } }
-    else if (msg.k === 'sk') { if (from) MOTION.add(CLASSES[msg.job] ? msg.job : from.job, msg.kind, msg.x, msg.y, msg.r, msg.vx, msg.vy); }
+    else if (msg.k === 'sk') { if (from) MOTION.add(from.job, msg.kind, msg.x, msg.y, msg.r, msg.vx, msg.vy); }
     else drawEffect(msg.k, msg.x, msg.y, msg.r, msg.col, [msg.vx, msg.vy]);
     const o = NET.others.get(msg.id); if (o && Math.hypot(msg.vx, msg.vy) > .1) { o.hand ^= 1; o.swingT = SWING; o.swingA = Math.atan2(msg.vy, msg.vx); }
   } else if (msg.t === 'heal') { healMe(Math.round(stats().maxhp * msg.pct)); ring(me.x, me.y - 7, 30, '#7fe088'); }
@@ -554,7 +554,7 @@ function updatePlayer(dt) {
     me.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
     const wading = World.tileAt(state.map, me.x, me.y) === T.SHALLOW;
     const ride = me.riding && MOUNTS[me.mount];
-    const sp = ride && ride.water ? (onWater() ? ride.speed : ride.land) : (ride ? ride.speed : me.buffT > 0 ? 100 : 82) * (wading ? .8 : 1);
+    const sp = (ride && ride.water ? (onWater() ? ride.speed : ride.land) : (ride ? ride.speed : me.buffT > 0 ? 100 : 82) * (wading ? .8 : 1)) * (me.fast ? 2.2 : 1);
     if (canStand(me.x + vx * sp * dt, me.y)) me.x += vx * sp * dt;
     if (canStand(me.x, me.y + vy * sp * dt)) me.y += vy * sp * dt;
     me.anim += dt;
@@ -661,7 +661,7 @@ function update(dt) {
 // 그리기
 // =====================================================================
 const SWING = .24;
-const AURA = [null, null, '#5fd068', '#4aa8ff', '#c060ff', '#ffb02a', '#ff5a5a', '#ff5ad0', '#8a5aff', '#5ad8ff', '#ffffff'];
+const AURA = [null, null, '#5fd068', '#4aa8ff', '#c060ff', '#ffb02a', '#fff0a0', '#ff8ac8', '#b08aff', '#6ae8ff', '#ffffff'];
 function shadow(x, y, rx, a = .28) {
   ctx.globalAlpha = a; ctx.fillStyle = '#000';
   const w = Math.round(rx), X = Math.round(x), Y = Math.round(y), h = Math.max(1, Math.round(rx / 3));
@@ -679,10 +679,7 @@ function drawChar(job, adv, x, y, dir, mv, anim, alpha = 1, armed = true, swing 
   const c = CLASSES[job];
   shadow(x, y, 6);
   if (adv >= 2) aura(x, y, AURA[adv], 9);
-  if (adv >= 6 && c && c.hidden) for (let i = 0; i < adv - 4; i++) {   // 히든직업: 단계마다 늘어나는 도는 빛
-    const a = now * 2.2 + i / (adv - 4) * Math.PI * 2;
-    pxDot(ctx, x + Math.cos(a) * 13, y - 8 + Math.sin(a) * 6, i % 2 ? 2 : 3, i % 2 ? '#ffffff' : c.col);
-  }
+  if (adv >= 6) AWAKE.back(job, adv - 5, x, y);
   if (look && look.set) aura(x, y, '#6aff9a', 13);
   const dead = alpha === .35;
   if (!dead) MOTION.gearBack(job, adv, x, y, dir, mv);

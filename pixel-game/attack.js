@@ -20,7 +20,6 @@ const ATTACK = (function () {
 
   return {
     setSkin: s => { skin = s; },
-    tools: { wave, ease, dirv, weapon, held, blade, star, at },
     // 모험가: 작은 칼질
     novice: {
       body: (k, a) => dirv(a).map(v => v * wave(k) * 2),

@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const readline = require('readline');
 
-module.exports = function ({ World, channels, allPlayers, send, str, num, leave, dir }) {
+module.exports = function ({ World, channels, allPlayers, send, str, num, leave, dir, records }) {
   const FILE = path.join(dir, 'admins.json');
   let data = { owners: [], subs: [], names: {}, bans: {}, event: { mode: 'auto' } };
   try { Object.assign(data, JSON.parse(fs.readFileSync(FILE, 'utf8'))); } catch {}
@@ -77,9 +77,28 @@ module.exports = function ({ World, channels, allPlayers, send, str, num, leave,
     }
     if (msg.cmd === 'give') {
       const targets = uid === 'all' ? allPlayers() : online(uid);
-      const gift = { t: 'adm_give', gold: num(msg.gold, 0, 1e8, 0) | 0, id: str(msg.id, 12), n: num(msg.n, 0, 999, 0) | 0, lvl: num(msg.lvl, 0, 99, 0) | 0 };
+      const gift = { t: 'adm_give', gold: num(msg.gold, 0, 1e8, 0) | 0, id: str(msg.id, 12), n: num(msg.n, 0, 999, 0) | 0, lvl: num(msg.lvl, 0, 199, 0) | 0 };
       targets.forEach(q => send(q, gift));
       return sys(p, `${targets.length}명에게 보냈어요.`);
+    }
+    if (msg.cmd === 'edit') {   // 레벨·스탯·장비 조정 (값은 게임 화면이 적용)
+      const targets = uid === 'all' ? allPlayers().filter(q => q.joined) : online(uid);
+      const op = str(msg.op, 12), a = msg.a && typeof msg.a === 'object' ? msg.a : {}, clean = {};
+      for (const k of ['v', 'lv', 'rar', 'plus', 'n']) if (a[k] !== undefined) clean[k] = num(a[k], 0, 1e9, 0) | 0;
+      for (const k of ['slot', 'job', 'id']) if (a[k] !== undefined) clean[k] = str(a[k], 12);
+      targets.forEach(q => send(q, { t: 'adm_edit', op, a: clean }));
+      return sys(p, targets.length ? `${targets.length}명에게 적용했어요.` : '접속 중이 아니에요.');
+    }
+    if (msg.cmd === 'rankreset') { records.rankReset(); return sys(p, '랭킹을 지웠어요.'); }
+    if (msg.cmd === 'guildxp' || msg.cmd === 'guilddel') {
+      const name = str(msg.name, 10);
+      const ok = msg.cmd === 'guildxp' ? records.guildXp(name, num(msg.v, 0, 1e6, 0) | 0) : records.guildDelete(name);
+      return sys(p, ok ? '적용했어요.' : '그런 길드가 없어요.');
+    }
+    if (msg.cmd === 'wipe') {   // 내 주위 몬스터 모두 쓰러뜨리기
+      let n = 0;
+      for (const m of p.ch.state.mons) if (!m.dead && Math.hypot(m.x - p.x, m.y - p.y) < 320) { World.killMonster(m); n++; }
+      return sys(p, `주위 몬스터 ${n}마리를 치웠어요.`);
     }
     if (msg.cmd === 'goto' || msg.cmd === 'bring') {
       if (!target) return sys(p, '접속 중이 아니에요.');

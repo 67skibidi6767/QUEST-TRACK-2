@@ -91,14 +91,15 @@ const MOTION = (function () {
 
   // ---------- 스킬 종류마다 무늬를 다르게 배치 ----------
   function add(job, type, x, y, r, ax, ay) {
-    const life = type === 'nova' ? 1.15 : type === 'drop' ? .5 : .65;
+    const life = /^awake/.test(type) ? 1.4 : type === 'nova' ? 1.15 : type === 'drop' ? .5 : .65;
     fx.push({ k: 'sk', job: GLYPH[job] ? job : 'novice', type, x, y, r, a: Math.atan2(ay, ax), col: CLASSES[job] ? CLASSES[job].col : '#fff', seed: Math.random() * 99, t: 0, life });
     if (me && Math.hypot(x - me.x, y - me.y) < 260) shake(type === 'nova' ? 7 : type === 'target' || type === 'arc' ? 3 : type === 'drop' || type === 'spin' || type === 'dash' ? 2 : 0);
   }
   function draw(f, k) {
     const g = GLYPH[f.job], { x, y, r, a, seed } = f, feet = y + 7;
     const put = (px0, py0, s, delay, i = 0) => { const j = (k - delay) / (1 - delay); if (j > 0) g(px0, py0, s, j, a, seed + i); };
-    if (f.type === 'arc') {
+    if (/^awake/.test(f.type)) AWAKE.burst(g, f, k);
+    else if (f.type === 'arc') {
       for (let i = 0; i < 5; i++) { const t = a - 1.2 + i * .6; put(x + Math.cos(t) * r * .72, feet + Math.sin(t) * r * .72, .8, i * .07, i); }
       pxSlash(ctx, x, y, r * .9, a - 1.5, a - 1.5 + 3 * out(k * 2.4), f.col);
     } else if (f.type === 'spin') {
@@ -250,8 +251,5 @@ const MOTION = (function () {
     } else if (plus >= 7 && Math.floor(now * 4) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + 3), Math.round(y - 6), 1, 3); ctx.fillRect(Math.round(x + 2), Math.round(y - 5), 3, 1); }
   }
 
-  // 히든직업의 무늬와 전설 무기를 등록 (hidden.js)
-  function register(job, glyph, shape, cols, rows) { GLYPH[job] = glyph; LEGEND[job] = rows || LEGEND[shape]; LEGEND_COL[job] = cols; }
-
-  return { register, weapon, weaponGlow, add, draw, shake, offset, hit, ultimate, drawCutin, update, gearBack, gearFront, pet, projHead };
+  return { weapon, weaponGlow, add, draw, shake, offset, hit, ultimate, drawCutin, update, gearBack, gearFront, pet, projHead };
 })();

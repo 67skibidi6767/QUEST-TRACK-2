@@ -19,6 +19,10 @@ const channels = CHANNEL_NAMES.map((name, i) => ({ id: i + 1, name, players: new
 let nextId = 1, nextParty = 1;
 const parties = new Map();   // id -> { id, ch, leader, members:Set }
 
+// 외부 저장소에서 기록을 먼저 받아 옴 (store.js)
+const store = require('./store.js');
+if (store.restore(path.dirname(GUILD_FILE))) store.watch(path.dirname(GUILD_FILE));
+
 // ---------- 길드 (파일에 저장) ----------
 let guilds = Object.create(null), guildDirty = false;
 try { Object.assign(guilds, JSON.parse(fs.readFileSync(GUILD_FILE, 'utf8'))); } catch {}
@@ -200,10 +204,20 @@ const nameKey = n => n.normalize('NFC').replace(/\s+/g, '').toLowerCase();
 const uidOf = token => crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
 
 // ---------- 관리자 (admin.js) ----------
-const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) => send(p, o), str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), leave: p => leave(p), dir: path.dirname(GUILD_FILE) });
+const admin = require('./admin.js')({ World, channels, allPlayers, send: (p, o) => send(p, o), str: (v, n) => str(v, n), num: (v, a, b, d) => num(v, a, b, d), leave: p => leave(p), dir: path.dirname(GUILD_FILE),
+  records: {
+    rankReset: () => { for (const k in ranks) delete ranks[k]; rankDirty = true; },
+    guildXp: (name, v) => { const g = Object.prototype.hasOwnProperty.call(guilds, name) && guilds[name]; if (!g) return false; g.xp += v; guildDirty = true; sendGuild(name); return true; },
+    guildDelete: name => {
+      const g = Object.prototype.hasOwnProperty.call(guilds, name) && guilds[name]; if (!g) return false;
+      const members = Object.keys(g.members); delete guilds[name]; guildDirty = true;
+      for (const q of allPlayers()) if (members.includes(q.uid)) { send(q, { t: 'guild', g: null }); send(q, { t: 'sys', text: '관리자가 길드를 해산시켰어요.' }); }
+      return true;
+    },
+  } });
 
 // ---------- 웹페이지 보내기 (정해진 파일만) ----------
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/ride.js': 'ride.js', '/motion.js': 'motion.js', '/hidden.js': 'hidden.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/world.js': 'world.js', '/data.js': 'data.js', '/art.js': 'art.js', '/game.js': 'game.js', '/ui.js': 'ui.js', '/sound.js': 'sound.js', '/attack.js': 'attack.js', '/icons.js': 'icons.js', '/quest.js': 'quest.js', '/plaza.js': 'plaza.js', '/features.js': 'features.js', '/voyage.js': 'voyage.js', '/events.js': 'events.js', '/online.js': 'online.js', '/extras.js': 'extras.js', '/music.js': 'music.js', '/manage.js': 'manage.js', '/guild.js': 'guild.js', '/ride.js': 'ride.js', '/motion.js': 'motion.js', '/awaken.js': 'awaken.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const countJoined = ch => { let n = 0; for (const p of ch.players.values()) if (p.joined) n++; return n; };
 

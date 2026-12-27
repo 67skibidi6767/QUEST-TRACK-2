@@ -108,6 +108,7 @@ function onlineNet(msg) {
     ring(msg.x, msg.y, msg.r, '#ff6a3a', .4); SFX.play('boom');
     if (Math.hypot(me.x - msg.x, me.y - msg.y) < msg.r) {
       const dmg = Math.round(stats().maxhp * msg.pct);
+      if (me.god) return;
       me.hp -= dmg; me.hurtT = .35; me.combatT = 4; floatText(me.x, me.y - 24, '-' + fmt(dmg), '#ff5a6a'); SFX.play('hurt');
       if (me.hp <= 0) die();
     }
