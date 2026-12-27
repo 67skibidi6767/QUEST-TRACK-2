@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>오리의 농장 탈출</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0b1c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+body{display:grid;place-items:center;font-family:Galmuri11,"Malgun Gothic",sans-serif;color:#fff}
+#box{position:relative;--u:3px;font-size:calc(var(--u)*8)}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none}
+.ui[hidden]{display:none}
+#title{justify-content:flex-end;padding-bottom:calc(var(--u)*9);gap:calc(var(--u)*5)}
+#end{justify-content:flex-start;padding-top:calc(var(--u)*12);gap:calc(var(--u)*4)}
+#pause{justify-content:center;gap:calc(var(--u)*6);background:#0b0b1cb0}
+h1{margin:0;font-weight:700;font-size:calc(var(--u)*22);line-height:1.1;text-shadow:calc(var(--u)*1) 0 #15131f,calc(var(--u)*-1) 0 #15131f,0 calc(var(--u)*1) #15131f,0 calc(var(--u)*-1) #15131f,0 calc(var(--u)*3) #15131f}
+#title h1{position:absolute;top:calc(var(--u)*24);color:#ffd84a}
+#end h1{color:#ffd84a}
+p{margin:0;text-shadow:0 var(--u) #15131f}
+button{pointer-events:auto;font:inherit;font-size:calc(var(--u)*10);color:#15131f;background:#ffd84a;border:var(--u) solid #15131f;box-shadow:inset 0 calc(var(--u)*-2) #d99a2b;padding:calc(var(--u)*4) calc(var(--u)*12) calc(var(--u)*6);cursor:pointer}
+button:hover,button:focus-visible{background:#fff0a0;outline:none}
+#tip{position:absolute;left:50%;bottom:calc(var(--u)*8);transform:translateX(-50%);background:#fff6df;color:#2b2233;border:var(--u) solid #15131f;padding:calc(var(--u)*3) calc(var(--u)*7);white-space:nowrap;font-size:calc(var(--u)*8)}
+#tip:empty{display:none}
+#num{position:absolute;right:calc(var(--u)*6);top:calc(var(--u)*6);font-size:calc(var(--u)*10);text-shadow:var(--u) var(--u) #15131f}
+#pad{position:fixed;inset:auto 0 0;display:none;justify-content:space-between;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));pointer-events:none}
+.touch #pad{display:flex}
+#pad div{display:flex;gap:10px}
+#pad b{pointer-events:auto;width:60px;height:60px;display:grid;place-items:center;font-size:17px;background:#ffffff38;border:3px solid #15131fa0;touch-action:none}
+#pad b.on{background:#ffd84ab0}
+.touch #tip{bottom:auto;top:calc(var(--u)*28)}
+</style>
+</head>
+<body>
+<div id="box">
+  <canvas id="cv" width="320" height="180"></canvas>
+  <div id="num" hidden></div>
+  <div id="tip"></div>
+  <div id="title" class="ui"><h1>오리의 농장 탈출</h1><button id="go">탈출 시작</button><p id="best">← → 걷기 · 스페이스 점프 · ↓ 숨기 · X 꽥!</p></div>
+  <div id="pause" class="ui" hidden><h1>잠깐 멈춤</h1><button id="res">계속하기</button><p>M 을 누르면 소리를 끄고 켜요</p></div>
+  <div id="end" class="ui" hidden><h1>탈출 성공!</h1><p id="score"></p><button id="again">다시 하기</button></div>
+</div>
+<div id="pad"><div><b data-k="l">◀</b><b data-k="r">▶</b><b data-k="d">숨기</b></div><div><b data-k="quack">꽥!</b><b data-k="jump">점프</b></div></div>
+<script src="level.js"></script>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
