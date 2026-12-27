@@ -13,6 +13,7 @@ function noise(d, v = 0.08, f = 1200) {
   const s = AC.createBufferSource(), l = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; l.frequency.value = f; g.gain.value = v; s.connect(l).connect(g).connect(AC.destination); s.start();
 }
 const SFX = {
+  honk: () => { tone(392, 392, 0.14, 'sawtooth', 0.1); tone(392, 392, 0.2, 'sawtooth', 0.1, 0.18); }, report: () => [880, 660, 880, 660].forEach((f, i) => tone(f, f, 0.15, 'square', 0.07, i * 0.16)),
   jump: () => tone(280, 620, 0.13), flap: () => noise(0.06, 0.05, 700), land: () => noise(0.05, 0.05, 400), corn: () => { tone(880, 880, 0.05); tone(1320, 1320, 0.09, 'square', 0.05, 0.05); },
   key: () => [660, 830, 990, 1320].forEach((f, i) => tone(f, f, 0.12, 'square', 0.06, i * 0.07)), quack: () => { tone(520, 260, 0.13, 'sawtooth', 0.12); tone(480, 210, 0.16, 'sawtooth', 0.12, 0.13); },
   stomp: () => { tone(420, 90, 0.12); noise(0.08, 0.1); }, hurt: () => { tone(500, 110, 0.3, 'sawtooth', 0.09); }, boing: () => tone(160, 760, 0.25, 'triangle', 0.16), hide: () => noise(0.18, 0.1, 2500),
@@ -24,6 +25,7 @@ const SFX = {
 const SONGS = { // 숫자는 도(0)에서 반음 몇 칸인지, null 은 쉼
   sneak: { bpm: 104, m: [9, null, 12, null, 16, null, 12, 9, 8, null, 11, null, 16, null, null, null, 9, null, 12, null, 17, 16, 12, null, 14, 12, 11, 8, 9, null, null, null], b: [-15, -8, -16, -8, -15, -7, -20, -15] },
   chase: { bpm: 172, m: [9, 9, 12, 9, 16, 9, 12, 14, 8, 8, 11, 8, 16, 8, 11, 12, 9, 12, 16, 21, 20, 16, 12, 9, 14, 17, 21, 17, 16, 14, 11, 8], b: [-15, -15, -20, -20, -15, -15, -10, -8] },
+  city: { bpm: 128, m: [16, null, 12, 14, 16, 19, null, 16, 17, null, 14, null, 11, 12, 14, null, 16, null, 12, 14, 16, 19, 21, null, 19, 17, 14, 11, 12, null, null, null], b: [-12, -12, -7, -5, -12, -8, -7, -5] },
   dawn: { bpm: 112, m: [12, null, 16, 19, 24, null, 19, null, 21, null, 17, 21, 19, null, null, null, 17, null, 16, 14, 16, null, 12, null, 14, 16, 14, 11, 12, null, null, null], b: [-12, -12, -7, -12, -7, -12, -5, -12] },
 };
 let nextT = 0, beat = 0;

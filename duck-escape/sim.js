@@ -1,10 +1,15 @@
 // 게임 규칙. 화면과 소리는 모르고, 일어난 일은 s.ev 에 담아 알려 준다. (1초에 60번 step)
-const LV = buildLevel();
+const FARMLV = buildLevel(), CITYLV = buildCity();
+let LV = FARMLV;
+const setStage = n => { LV = n === 2 ? CITYLV : FARMLV; };
 const SIZE = { chicken: [14, 14], dog: [22, 15], farmer: [14, 34], crow: [14, 10], hedgehog: [16, 10] };
 const TR_W = 66;
 
-function newGame() {
+function newGame(stage = 1) {
+  setStage(stage);
   return {
+    stage, sus: 0, reports: 0, ph: ROADS.map(() => 0),
+    people: (LV.people || []).map(([x, a, b, kind]) => ({ x: x * T, a: a * T, b: b * T, y: 12 * T - 36, kind, f: -1, tm: 0, see: false })),
     t: 0, mode: 'play', ev: [], got: LV.corn.map(() => 0), keys: [0, 0, 0], cp: 0, open: 0, deaths: 0, corn: 0,
     tr: null, prev: {}, winT: 0,
     mv: { x: LV.mover.x0, dx: 0 },
@@ -17,7 +22,7 @@ function newGame() {
 }
 const tileAt = (x, y) => x < 0 ? 1 : (x >= LW || y < 0 || y >= LH) ? 0 : LV.g[y * LW + x];
 function solid(s, x, y) {
-  if (x === GATE && !s.open && y < 12) return true;
+  if (s.stage === 1 && x === GATE && !s.open && y < 12) return true;
   const t = tileAt(x, y);
   return t !== 0 && t !== 3;
 }
@@ -51,7 +56,7 @@ function respawn(s, full) {
   if (s.tr) { p.x = (GATE + 2) * T; p.y = 12 * T - p.h; startTractor(s); }
   else if (full) { p.x = LV.checks[s.cp]; p.y = 12 * T - p.h; }
   else { p.x = p.safe; p.y = p.safeY; }
-  p.vx = p.vy = 0; p.inv = 100; p.hide = false; say(s, 'respawn', p.x, p.y);
+  p.vx = p.vy = 0; p.inv = 100; p.ride = 0; s.sus = 0; p.hide = false; say(s, 'respawn', p.x, p.y);
 }
 function hurt(s, from, back) {
   const p = s.p;
@@ -76,6 +81,7 @@ function step(s, i) {
   const m = LV.mover, c = (1 - Math.cos(s.t / 70)) / 2, nx = m.x0 + (m.x1 - m.x0) * c;
   s.mv.dx = nx - s.mv.x; s.mv.x = nx;
   if (p.onMv) moveX(s, p, s.mv.dx);
+  if (p.ride) { const c = carsNow(s).find(c => c.id === p.ride); if (c) moveX(s, p, -c.v); }
 
   for (const k of ['inv', 'q', 'st', 'drop', 'coy', 'buf']) if (p[k] > 0) p[k]--;
   // 숨기
@@ -121,11 +127,12 @@ function step(s, i) {
   LV.keys.forEach(([x, y], n) => { if (!s.keys[n] && Math.abs(x - p.x - 6) < 14 && Math.abs(y - p.y - 10) < 17) { s.keys[n] = 1; say(s, 'key', x, y); } });
   LV.checks.forEach((x, n) => { if (n > s.cp && p.gr && Math.abs(x - p.x) < 14) { s.cp = n; p.hp = 3; say(s, 'check', x + 8, 11 * T); } });
   // 정문
-  if (!s.open && p.x + p.w > GATE * T - 6) {
+  if (s.stage === 1 && !s.open && p.x + p.w > GATE * T - 6) {
     if (s.keys.every(Boolean)) { s.open = 1; startTractor(s); say(s, 'gate', GATE * T + 8, 10 * T); }
     else if (s.t % 60 === 0) say(s, 'locked', GATE * T, 10 * T);
   }
   for (const e of s.foes) if (Math.abs(e.x - p.x) < 340) foe(s, e);
+  if (s.stage === 2) cityStep(s, s.ev.some(e => e.t === 'quack'));
   // 트랙터
   if (s.tr) {
     const tr = s.tr;
@@ -173,4 +180,4 @@ function foe(s, e) {
     if (e.k === 'farmer') { e.st = 'stun'; e.tm = 150; } else { e.dead = 1; e.vy = -2.5; }
   } else if (e.st !== 'stun') hurt(s, e.x + e.w / 2);
 }
-if (typeof module !== 'undefined') module.exports = { newGame, step, LV, T };
+if (typeof module !== 'undefined') module.exports = { newGame, step, T, get LV() { return LV; } };
