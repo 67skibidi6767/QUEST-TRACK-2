@@ -37,6 +37,12 @@ const make=(c={})=>link({t:0,x:0,y:height(0,-3)+R+.75,z:-3,vx:0,vy:0,vz:0,q:[0,0
  hs:[hunter('man',1.9,1.5,1.1),...(c.diff==1?[hunter('dog',3.4,.4,2.6,-2)]:c.diff==2?[-5.5,-2.8,2.8,5.5].map((f,i)=>hunter('team',f*.62+1.6,3.6+(i%2)*1.2,1.5+i*.22,f)):[])]});
 const copy=o=>link({...o,sim:true,broken:{...o.broken},ev:[],hs:o.hs.map(h=>({...h}))});
 const spin=(o,wx,wz,dt)=>{const l=Math.hypot(wx,wz)*dt;if(l<1e-6)return;const s=Math.sin(l/2)/l*dt,ax=wx*s,az=wz*s,c=Math.cos(l/2),[x,y,z,w]=o.q;const n=[ax*w+c*x-az*y,c*y+az*x-ax*z,az*w+c*z+ax*y,c*w-ax*x-az*z],k=Math.hypot(...n);o.q=n.map(v=>v/k)};
+// 추격자 한 명이 돌 하나를 쫓는 규칙 (solo 가 아니면 잡는 판정은 arena.js 가 한다)
+function hunt(o,m,solo){const s=-o.z;const K=KIND[m.type];if(m.wait>0){m.wait-=DT;if(m.wait<=0&&m!==o.hs[0])o.ev.push(['release',m])}else{m.cool-=DT;const gap=m.z-o.z;let want=(15+Math.min(K.top,o.t*K.ramp)+Math.min(5,o.t*.05))*m.k+(gap>K.far?(gap-K.far)*K.pull:0);if(gap<-1&&m.dive<=0)want=-7;
+  if(m.dive>0){m.dive-=DT;want=Math.max(22,-o.vz+8);if(m.dive<=0){m.cool=K.cool;m.v=12;o.ev.push(['miss',m])}}
+  else if(gap>0&&gap<K.reach&&m.cool<=0&&o.t-o.lastDive>.9){m.dive=K.time;o.lastDive=o.t;o.ev.push(['dive',m])}else if(m.cool>K.cool-1.2&&o.t>4)want=Math.min(want,K.slow);
+  m.v+=clamp(want-m.v,-45*DT,(m.dive>0?80:K.acc)*DT);m.z-=m.v*DT;const c=center(-m.z),tx=(gap>14?c+(o.x-center(s))*.6:o.x)+(m.dive>0?0:m.off*clamp((gap-3)/8,.25,1));m.x+=clamp((tx-m.x)*3,-24,24)*DT;m.x=clamp(m.x,c-EDGE+1,c+EDGE-1);m.run+=clamp(m.v,-14,15)*DT;
+  if(solo&&o.mode=='run'&&Math.hypot(m.x-o.x,m.z-o.z)<1.75&&o.y-height(m.x,m.z)<(m.type=='dog'?2.4:2.6)){if(o.shield>0){o.shield--;o.lastDive=o.t+1;for(const h of o.hs){h.z=Math.max(h.z,o.z+34);h.v=8;h.dive=0;h.cool=2}o.vz-=12;o.ev.push(['shield'])}else{o.mode='caught';o.by=m;o.ev.push(['caught',m])}}}}
 function step(o,dir,jump){o.t+=DT;
  if(o.mode=='cart'){o.t=0;if(jump&&++o.wiggle>=6){o.mode='run';o.vz=-9;o.vy=6.5;o.ev.push(['escape'])}else if(jump)o.ev.push(['wiggle']);return o}
  if(o.mode!='run')return o;
@@ -62,15 +68,12 @@ function step(o,dir,jump){o.t+=DT;
  {const c0=center(-o.z),d=o.x-c0,sd=Math.sign(d);if(Math.abs(d)>EDGE-R){const cv=(center(-o.z+1)-c0)*-o.vz,rel=(o.vx-cv)*sd;o.x=c0+sd*(EDGE-R);if(rel>0){o.vx=cv-sd*Math.min(5,rel*.35);if(rel>5&&o.t-o.wall>.7){o.wall=o.t;o.ev.push(['wall'])}}}if(o.z>1){o.z=1;o.vz=Math.min(o.vz,-2)}}
  // 동전
  if(!o.sim){const rr=1.75+U.magnet*1.1,k=Math.floor(-o.z/10);for(let i=k-1;i<=k+1;i++)for(const c of cc[i]||[])if(!o.got[c.id]&&Math.abs(c.x-o.x)<rr&&Math.abs(c.z-o.z)<Math.max(1.6,rr*.8)&&Math.abs(c.y-o.y)<2.4+U.magnet*.5){o.got[c.id]=o.t||.001;o.coin++;o.ev.push(['coin',c])}}
+ if(o.ext){if(s>L+8){o.mode='win';o.ev.push(['win'])}return o}
  // 추격자들
- let ng=1e9,nh=o.hs[0];for(const m of o.hs){const K=KIND[m.type];if(m.wait>0){m.wait-=DT;if(m.wait<=0&&m!==o.hs[0])o.ev.push(['release',m])}else{m.cool-=DT;const gap=m.z-o.z;let want=(15+Math.min(K.top,o.t*K.ramp)+Math.min(5,o.t*.05))*m.k+(gap>K.far?(gap-K.far)*K.pull:0);if(gap<-1&&m.dive<=0)want=-7;
-  if(m.dive>0){m.dive-=DT;want=Math.max(22,-o.vz+8);if(m.dive<=0){m.cool=K.cool;m.v=12;o.ev.push(['miss',m])}}
-  else if(gap>0&&gap<K.reach&&m.cool<=0&&o.t-o.lastDive>.9){m.dive=K.time;o.lastDive=o.t;o.ev.push(['dive',m])}else if(m.cool>K.cool-1.2&&o.t>4)want=Math.min(want,K.slow);
-  m.v+=clamp(want-m.v,-45*DT,(m.dive>0?80:K.acc)*DT);m.z-=m.v*DT;const c=center(-m.z),tx=(gap>14?c+(o.x-center(s))*.6:o.x)+(m.dive>0?0:m.off*clamp((gap-3)/8,.25,1));m.x+=clamp((tx-m.x)*3,-24,24)*DT;m.x=clamp(m.x,c-EDGE+1,c+EDGE-1);m.run+=clamp(m.v,-14,15)*DT;
-  if(o.mode=='run'&&Math.hypot(m.x-o.x,m.z-o.z)<1.75&&o.y-height(m.x,m.z)<(m.type=='dog'?2.4:2.6)){if(o.shield>0){o.shield--;o.lastDive=o.t+1;for(const h of o.hs){h.z=Math.max(h.z,o.z+34);h.v=8;h.dive=0;h.cool=2}o.vz-=12;o.ev.push(['shield'])}else{o.mode='caught';o.by=m;o.ev.push(['caught',m])}}}
+ let ng=1e9,nh=o.hs[0];for(const m of o.hs){hunt(o,m,true);
   m.y=height(m.x,m.z);const g=m.z-o.z,a=g<-3?50-g:Math.abs(g);if(a<ng&&m.wait<=0){ng=a;nh=m}}
  o.hn=nh;o.gap=nh.z-o.z;if(o.t>4)o.near=Math.min(o.near,o.gap);
  if(s>L+8){o.mode='win';o.ev.push(['win'])}
  return o}
-Object.assign(X,{R,L,DT,WATER,LAKE,lakeR,KIND,center,height,normal,noise,hash,smooth,clamp,things,decor,coins,EDGE,make,copy,step});
+Object.assign(X,{R,L,DT,WATER,LAKE,lakeR,KIND,center,height,normal,noise,hash,smooth,clamp,things,decor,coins,EDGE,make,copy,step,hunt,spin});
 })(typeof window!='undefined'?window.P={}:module.exports);
