@@ -11,8 +11,10 @@ art/
 build/
 dist/
 
-# 오늘 누른 횟수 파일
+# 오늘 누른 횟수와 설정 파일
 count.json
+settings.json
+*.tmp
 
 # 설치한 패키지와 Python 임시 파일
 .venv/
