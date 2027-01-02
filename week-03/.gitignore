@@ -1,0 +1,19 @@
+# 그림 (내 컴퓨터에만 보관)
+art/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.ico
+
+# exe 와 묶을 때 생기는 폴더
+*.exe
+build/
+dist/
+
+# 오늘 누른 횟수 파일
+count.json
+
+# 설치한 패키지와 Python 임시 파일
+.venv/
+__pycache__/
