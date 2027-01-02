@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>내리꽂아! 자전거 다운힐과 BMX</title>
+<meta name="description" content="산을 내리달리고 파크에서 날아오르는 3D 자전거 게임">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='85' font-size='85'>🚵</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="fade"></div>
+
+<section id="menu" class="scr">
+  <header><h1>내리꽂아!</h1><nav><span class="wallet" data-coins></span><button id="bGarage">차고</button><button id="bHelp">조작법</button><button id="bSet">설정</button></nav></header>
+  <div class="pick">
+    <div id="info"><h2></h2><p></p><dl></dl><div id="wx" role="group" aria-label="날씨"></div></div>
+    <div id="cards"></div>
+    <button id="bGo" class="go">출발</button>
+  </div>
+</section>
+
+<section id="garage" class="scr" hidden>
+  <header><h1>차고</h1><nav><span class="wallet" data-coins></span><button id="bBack">돌아가기</button></nav></header>
+  <div id="gl"></div>
+  <div id="gr"><h2></h2><p></p><div id="stats"></div><button id="bBuy" class="go"></button></div>
+  <div id="gb"><div id="cols"></div><div id="hels"></div></div>
+</section>
+
+<section id="hud" hidden>
+  <button id="bPause" aria-label="일시정지">Ⅱ</button>
+  <div id="clock"><b></b><i></i><div id="bar"><s></s><u></u></div></div>
+  <div id="money"></div>
+  <div id="score"></div>
+  <div id="pop"></div>
+  <div id="combo"><b></b><span></span><i></i></div>
+  <div id="hint"></div>
+  <div id="speed"><b>0</b><span>km/h</span><div id="boost"><i></i></div><small>부스터</small></div>
+  <div id="touch" hidden>
+    <div class="tl"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+    <div class="tr"><button data-k="down">뒤로</button><button data-k="up">앞으로</button><button data-k="t2">슈퍼맨</button><button data-k="t1">드리프트</button><button data-k="boost" class="y">부스터</button><button data-k="hop" class="big">점프</button></div>
+  </div>
+</section>
+<div id="count"></div>
+
+<section id="modal" hidden><div id="box"></div></section>
+<div id="err" hidden></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
